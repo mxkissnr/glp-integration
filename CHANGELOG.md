@@ -2,8 +2,10 @@
 
 ## [Unreleased]
 
-**Security**
-- Releases are now immutable: once published, a release and the zip that HACS installs from it can no longer be changed or replaced.
+## [1.36.2] – 2026-11-30
+
+**Changed**
+- Updated the dependencies of the dashboard cards and the build tooling. Nothing changes in how the integration works.
 
 ## [1.36.1] – 2026-11-17
 
