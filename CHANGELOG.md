@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.36.2] – 2026-11-30
+
+**Changed**
+- Updated the dependencies of the dashboard cards and the build tooling. Nothing changes in how the integration works.
+
 ## [1.36.1] – 2026-11-17
 
 **Fixed**
