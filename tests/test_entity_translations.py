@@ -311,9 +311,22 @@ def test_device_info_carries_the_group_translation_key() -> None:
     for group in DEVICE_GROUP_KEYS:
         for parent_device_id in ("parent_device_id", None):
             info = GlpEntity._device_info(entry, None, group, parent_device_id)
-            assert info["translation_key"] == group, (group, parent_device_id)
-            # A `name` would win over the translation key, so only the key is set.
-            assert "name" not in info, (group, parent_device_id)
+            identifiers = {(DOMAIN, f"test_entry_group_{group}")}
+            if HAS_CHILD_DEVICES and parent_device_id:
+                expected = dr.ChildDeviceInfo(
+                    identifiers=identifiers, parent_device_id=parent_device_id, translation_key=group
+                )
+            else:
+                expected = dr.DeviceInfo(
+                    identifiers=identifiers,
+                    manufacturer="Gaggiuino",
+                    model="Local Profiler",
+                    translation_key=group,
+                    via_device=(DOMAIN, "test_entry"),
+                )
+            # Whole-object comparison instead of dict-style reads (deprecated in HA 2026.12, #427).
+            # It also proves no `name` is set, which would win over the translation key.
+            assert info == expected, (group, parent_device_id)
 
 
 def _group_device(hass, entry, group):
