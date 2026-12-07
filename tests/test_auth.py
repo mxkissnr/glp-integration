@@ -190,7 +190,7 @@ async def test_data_coordinator_401_on_shots_invalidates_cached_token(
         await coordinator._async_update_data()
     await hass.async_block_till_done()
 
-    assert "rejected the API token" in str(exc_info.value)
+    assert exc_info.value.translation_key == "token_rejected"
     # The stale header is gone, so the next poll fetches the new token.
     assert await coordinator.auth.headers() == {"X-GLP-Token": "new-token"}
     assert token_session.token_calls == 2
@@ -230,7 +230,7 @@ async def test_live_coordinator_401_invalidates_cached_token(hass, aioclient_moc
         await coordinator._async_update_data()
     await hass.async_block_till_done()
 
-    assert "rejected the API token" in str(exc_info.value)
+    assert exc_info.value.translation_key == "token_rejected"
     assert await coordinator._auth.headers() == {"X-GLP-Token": "new-token"}
     assert token_session.token_calls == 2
 
@@ -268,7 +268,7 @@ async def test_machine_coordinator_401_invalidates_cached_token(hass, aioclient_
         await coordinator._async_update_data()
     await hass.async_block_till_done()
 
-    assert "rejected the API token" in str(exc_info.value)
+    assert exc_info.value.translation_key == "token_rejected"
     assert await coordinator.auth.headers() == {"X-GLP-Token": "new-token"}
     assert token_session.token_calls == 2
 
@@ -301,3 +301,30 @@ async def test_token_request_has_no_authorization_header(hass, aioclient_mock, m
 
     sent_headers = aioclient_mock.mock_calls[0][3] or {}
     assert "Authorization" not in sent_headers
+
+
+async def test_unreachable_app_raises_a_translated_update_failed(hass, aioclient_mock) -> None:
+    """#433: no raw error text in the message, the cause stays attached."""
+    mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"status": 500})
+    coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
+
+    with pytest.raises(UpdateFailed) as exc_info:
+        await coordinator._async_update_data()
+
+    err = exc_info.value
+    assert err.translation_key == "app_unreachable"
+    assert not err.translation_placeholders
+    assert isinstance(err.__cause__, aiohttp.ClientResponseError)
+    assert "500" not in str(err)
+
+
+async def test_unreachable_machine_raises_machine_unreachable(hass, aioclient_mock) -> None:
+    mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"machine_status": 500})
+    session = async_get_clientsession(hass)
+    coordinator = GlpMachineCoordinator(hass, session, URL, GlpAuth(session, URL))
+
+    with pytest.raises(UpdateFailed) as exc_info:
+        await coordinator._async_update_data()
+
+    assert exc_info.value.translation_key == "machine_unreachable"
+    assert isinstance(exc_info.value.__cause__, aiohttp.ClientResponseError)
