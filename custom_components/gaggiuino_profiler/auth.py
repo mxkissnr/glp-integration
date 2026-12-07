@@ -26,10 +26,15 @@ from typing import NoReturn
 
 import aiohttp
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+
+# The errors a read from the GLP app can raise: connection/HTTP errors (incl.
+# raise_for_status and a wrong content type), timeouts and a body that is not JSON.
+GLP_READ_ERRORS = (aiohttp.ClientError, TimeoutError, ValueError)
 
 
 class GlpAuth:
@@ -77,6 +82,18 @@ class GlpAuth:
             return True
         return False
 
+    def update_failed(self, err: Exception, *, machine: bool = False) -> UpdateFailed:
+        """Translated `UpdateFailed` for a coordinator read that failed with *err* (#433).
+
+        A 401 drops the cached token (see `reject_if_unauthorized`). The message never
+        carries the raw error text; the raise site keeps the cause with `from err`.
+        *machine* picks the text for reads that go through to the machine."""
+        if self.reject_if_unauthorized(err):
+            return UpdateFailed(translation_domain=DOMAIN, translation_key="token_rejected")
+        if machine:
+            return UpdateFailed(translation_domain=DOMAIN, translation_key="machine_unreachable")
+        return UpdateFailed(translation_domain=DOMAIN, translation_key="app_unreachable")
+
     async def post(self, path: str, json: dict | None = None, timeout: float = 10) -> None:
         """POST *path* with the cached token, retrying once on a 401.
 
@@ -92,9 +109,9 @@ class GlpAuth:
             self.invalidate()
             try:
                 await self._post_once(path, json, timeout)
-            except Exception as retry_err:
+            except (aiohttp.ClientError, TimeoutError) as retry_err:
                 self._fail(path, retry_err)
-        except Exception as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             self._fail(path, err)
 
     async def _post_once(self, path: str, json: dict | None, timeout: float) -> None:
@@ -130,12 +147,12 @@ class GlpAuth:
             ) as tr:
                 if tr.status < 400:
                     td = await tr.json()
-                    if td.get("apiToken"):
+                    if isinstance(td, dict) and td.get("apiToken"):
                         self._cached_headers = {"X-GLP-Token": td["apiToken"]}
                 else:
                     _LOGGER.warning(
                         "GLP /api/token returned %s — check add-on logs for denied IP",
                         tr.status,
                     )
-        except Exception as token_err:
+        except GLP_READ_ERRORS as token_err:
             _LOGGER.warning("GLP token fetch failed: %s", token_err)
