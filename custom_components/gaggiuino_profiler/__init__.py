@@ -11,15 +11,16 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .auth import GlpAuth
-from .const import CONF_SCAN_INTERVAL, DOMAIN, SCAN_INTERVAL_SECONDS
+from .const import DOMAIN
 from .coordinator import CONF_INSTALL_ID, GlpDataCoordinator
 from .live_coordinator import GlpLiveCoordinator
 from .llm_api import async_register_llm_api
@@ -232,7 +233,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                 },
             )
 
-        hass.services.async_register(DOMAIN, "backup", _handle_backup, schema=BACKUP_SCHEMA)
+        # Admin only (#433): the action writes a full GLP export into the HA config folder.
+        async_register_admin_service(hass, DOMAIN, "backup", _handle_backup, schema=BACKUP_SCHEMA)
 
     # Register the set_ready_by service once (idempotent)
     if not hass.services.has_service(DOMAIN, "set_ready_by"):
@@ -284,10 +286,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
 
     session       = async_get_clientsession(hass)
     url           = entry.options.get("url") or entry.data["url"]
-    scan_interval = entry.options.get(CONF_SCAN_INTERVAL, SCAN_INTERVAL_SECONDS)
 
     auth             = GlpAuth(session, url)
-    coordinator      = GlpDataCoordinator(hass, session, url, scan_interval, auth)
+    # Fixed interval (#433): HA integrations must not make polling configurable. A
+    # scan_interval stored in the options by an older version is ignored.
+    coordinator      = GlpDataCoordinator(hass, session, url, auth=auth)
     await coordinator.async_config_entry_first_refresh()
     # #363: lets a later discovery recognise this app under another address.
     # Written before the update listener below is added, so it causes no reload.
@@ -310,7 +313,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
     # Machine coordinator is best-effort — don't fail setup if machine is unreachable
     try:
         await machine_coordinator.async_config_entry_first_refresh()
-    except Exception:
+    except ConfigEntryNotReady:
         pass
 
     settings_coordinator = GlpSettingsCoordinator(hass, session, url, auth)
@@ -319,7 +322,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
     # its entities just come up unavailable, same convention as `machine`.
     try:
         await settings_coordinator.async_config_entry_first_refresh()
-    except Exception:
+    except ConfigEntryNotReady:
         pass
 
     # #322: the additional-machine entities register their devices as children of
