@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import aiohttp
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .auth import GlpAuth
+from .auth import GLP_READ_ERRORS, GlpAuth
 from .const import DOMAIN, SCAN_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -209,10 +209,8 @@ class GlpDataCoordinator(DataUpdateCoordinator):
                     headers, "/api/machine/firmware/version", {}, status_ok_only=True
                 ),
             )
-        except Exception as err:
-            if self.auth.reject_if_unauthorized(err):
-                raise UpdateFailed("GLP rejected the API token, fetching a new one") from err
-            raise UpdateFailed(f"GLP unreachable: {err}") from err
+        except GLP_READ_ERRORS as err:
+            raise self.auth.update_failed(err) from err
 
         drink_lookup: dict[str, str] = {
             m["id"]: f"{m.get('emoji', '')} {m['name']}".strip()

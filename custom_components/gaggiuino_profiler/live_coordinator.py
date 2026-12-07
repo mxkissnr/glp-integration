@@ -6,9 +6,9 @@ from datetime import timedelta
 
 import aiohttp
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .auth import GlpAuth
+from .auth import GLP_READ_ERRORS, GlpAuth
 from .const import DOMAIN, LIVE_INTERVAL_SECONDS, LIVE_SSE_STALE_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,10 +67,8 @@ class GlpLiveCoordinator(DataUpdateCoordinator):
             ) as r:
                 r.raise_for_status()
                 return await r.json()
-        except Exception as err:
-            if self._auth.reject_if_unauthorized(err):
-                raise UpdateFailed("GLP rejected the API token, fetching a new one") from err
-            raise UpdateFailed(f"GLP live unreachable: {err}") from err
+        except GLP_READ_ERRORS as err:
+            raise self._auth.update_failed(err) from err
 
     def _sse_healthy(self) -> bool:
         return (
