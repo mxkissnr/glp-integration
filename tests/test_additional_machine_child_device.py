@@ -92,10 +92,13 @@ def test_additional_machine_device_info_is_a_child_of_the_glp_device(entity_clas
     with mock.patch.object(entity_module, "ChildDeviceInfo", _RecordingChildDeviceInfo):
         device_info = entity_class(mock.MagicMock(), entry, 2, "Kitchen GaggiMate", "parent-device-id").device_info
 
-    assert device_info["parent_device_id"] == "parent-device-id"
-    assert device_info["identifiers"] == {(DOMAIN, "entry123_2")}
-    assert device_info["name"] == "Kitchen GaggiMate"
-    assert "via_device" not in device_info
+    # Whole-object comparison: no dict-style reads (deprecated in HA 2026.12, #427),
+    # and an extra field such as via_device would fail it.
+    assert device_info == _RecordingChildDeviceInfo(
+        identifiers={(DOMAIN, "entry123_2")},
+        name="Kitchen GaggiMate",
+        parent_device_id="parent-device-id",
+    )
 
 
 def test_additional_machine_device_info_falls_back_to_via_device() -> None:
@@ -107,9 +110,14 @@ def test_additional_machine_device_info_falls_back_to_via_device() -> None:
             mock.MagicMock(), entry, 2, "Kitchen GaggiMate", "parent-device-id"
         ).device_info
 
-    assert device_info["identifiers"] == {(DOMAIN, "entry123_2")}
-    assert device_info["via_device"] == (DOMAIN, "entry123")
-    assert "parent_device_id" not in device_info
+    assert device_info == dr.DeviceInfo(
+        identifiers={(DOMAIN, "entry123_2")},
+        name="Kitchen GaggiMate",
+        manufacturer="Gaggiuino",
+        model="Local Profiler (additional machine)",
+        configuration_url=URL,
+        via_device=(DOMAIN, "entry123"),
+    )
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
