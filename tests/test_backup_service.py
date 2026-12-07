@@ -6,6 +6,8 @@ import json
 import os
 
 import pytest
+from homeassistant.core import Context
+from homeassistant.exceptions import Unauthorized
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -96,3 +98,32 @@ async def test_backup_streams_large_body_to_file(hass, strict_aioclient_mock) ->
     assert events[0].data["shots"] == 300
     with open(path, encoding="utf-8") as f:
         assert f.read() == body
+
+
+async def test_backup_rejects_a_non_admin_user(hass, strict_aioclient_mock, hass_read_only_user) -> None:
+    """#433: the action writes a full GLP export into the HA config folder, so it is admin only."""
+    await _setup_entry(hass, strict_aioclient_mock)
+    events = []
+    hass.bus.async_listen(f"{DOMAIN}_backup_created", lambda e: events.append(e))
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN, "backup", {}, blocking=True, context=Context(user_id=hass_read_only_user.id)
+        )
+    await hass.async_block_till_done()
+
+    assert events == []
+
+
+async def test_backup_runs_for_an_admin_user(hass, strict_aioclient_mock, hass_admin_user) -> None:
+    entry, url = await _setup_entry(hass, strict_aioclient_mock)
+    strict_aioclient_mock.get(f"{url}/api/backup", json=BACKUP_PAYLOAD)
+    events = []
+    hass.bus.async_listen(f"{DOMAIN}_backup_created", lambda e: events.append(e))
+
+    await hass.services.async_call(
+        DOMAIN, "backup", {}, blocking=True, context=Context(user_id=hass_admin_user.id)
+    )
+    await hass.async_block_till_done()
+
+    assert len(events) == 1
