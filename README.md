@@ -63,7 +63,7 @@ On older Home Assistant versions, use the HACS button in [Installation](#-instal
 | 🗂️ | **Grouped Devices** | The GLP device's entities are grouped into the child devices Shots, Maintenance and Preheat; additional machines are child devices too |
 | 🌍 | **Translated Names** | Entity and device names follow the Home Assistant language: English, German, Spanish, French, Italian and Dutch |
 | 🔎 | **Automatic Discovery** | On Home Assistant OS the integration is offered by itself once the GLP app announces its address |
-| ⚙️ | **Configurable** | URL and poll interval adjustable any time via *Settings → Integration → Configure* |
+| ⚙️ | **Configurable** | URL adjustable any time via *Settings → Integration → Configure* |
 | 🔍 | **Diagnostics** | HA diagnostics export for easy bug reports |
 
 > **Replaces ALERTua/hass-gaggiuino** — as of v1.9.0 this integration provides all machine sensors (temperature, pressure, water level, weight, profile, uptime) natively. You no longer need a second integration.
@@ -123,13 +123,12 @@ To run a beta release instead, either enable the *Pre-release* entity on the int
 | Option | Default | Description |
 |---|---|---|
 | URL | *(entered URL)* | URL of the GLP app |
-| Poll interval | `60` | Update interval in seconds (10–300) |
 
 ---
 
 ## 📋 Entities
 
-### Shot & Status Sensors *(60 s poll, configurable)*
+### Shot & Status Sensors *(60 s poll)*
 
 | Entity | Description | Unit |
 |---|---|---|
@@ -268,7 +267,7 @@ With multi-machine mode enabled (app v2.0.0+), each additional (non-default) con
 
 | Service | Description |
 |---|---|
-| `gaggiuino_profiler.backup` | Exports a full GLP backup (shots, annotations, coffee library, blocklist, trash) via `/api/backup` and writes it to `<config>/glp_backups/`. Fires `gaggiuino_profiler_backup_created` with the resulting file path afterward |
+| `gaggiuino_profiler.backup` | Exports a full GLP backup (shots, annotations, coffee library, blocklist, trash) via `/api/backup` and writes it to `<config>/glp_backups/`. Fires `gaggiuino_profiler_backup_created` with the resulting file path afterward. Admin only: a call from a non-admin user is rejected |
 | `gaggiuino_profiler.maintenance_done` | Marks a maintenance task (`task`: `descaling`, `backflush`, `grouphead`, `gaskets`, `waterfilter`, or `grinder_<id>`) as done and resets its timer |
 | `gaggiuino_profiler.set_ready_by` | Schedules the machine to be preheated and ready by a target time (`target_time`) via `/api/preheat/ready-by`. Omit `target_time` to cancel |
 
@@ -335,7 +334,7 @@ automation:
 
 ```
 Home Assistant
-├── GlpDataCoordinator  (60 s, configurable)
+├── GlpDataCoordinator  (60 s)
 │   ├── GET /api/status    → machine status, shotCount, lastSync, preheat
 │   └── GET /shots.json?limit=10 → shot data, annotations, datapoints
 │                                  (falls back to the full list on apps without `limit`)
