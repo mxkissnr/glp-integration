@@ -320,9 +320,6 @@
     "settings_unavailable": {
       "message": "Los ajustes de la máquina ({category}) no están disponibles. ¿Está la máquina encendida y accesible?"
     },
-    "request_failed": {
-      "message": "La solicitud a la aplicación GLP ha fallado: {error}"
-    },
     "no_loaded_entry": {
       "message": "No hay ninguna entrada de Gaggiuino Local Profiler cargada. Comprueba que la integración está configurada y activada."
     },

@@ -320,9 +320,6 @@
     "settings_unavailable": {
       "message": "Die Maschineneinstellungen ({category}) sind nicht verfügbar. Ist die Maschine eingeschaltet und erreichbar?"
     },
-    "request_failed": {
-      "message": "Die Anfrage an die GLP-App ist fehlgeschlagen: {error}"
-    },
     "no_loaded_entry": {
       "message": "Es ist kein Eintrag von Gaggiuino Local Profiler geladen. Prüfe, ob die Integration eingerichtet und aktiviert ist."
     },
