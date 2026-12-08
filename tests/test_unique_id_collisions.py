@@ -77,7 +77,9 @@ async def _setup_with_entity_capture(
     added: list = []
     original = EntityPlatform.async_add_entities
 
-    async def _record(self, new_entities: list, *args, **kwargs):
+    # `self` carries a type only because ruff ANN001 reads a nested callback's
+    # first argument as a plain parameter.
+    async def _record(self: EntityPlatform, new_entities: list, *args, **kwargs):
         added.extend(new_entities if type(new_entities) is list else list(new_entities))
         return await original(self, new_entities, *args, **kwargs)
 

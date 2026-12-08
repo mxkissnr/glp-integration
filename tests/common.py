@@ -171,7 +171,9 @@ def record_unmatched_requests(aioclient_mock: AiohttpClientMocker) -> Iterator[l
     mocker_class = type(aioclient_mock)
     original = mocker_class.match_request
 
-    async def recording_match_request(self, method: str, url: Any, **kwargs):
+    # `self` carries a type only because ruff ANN001 reads a nested callback's
+    # first argument as a plain parameter.
+    async def recording_match_request(self: AiohttpClientMocker, method: str, url: Any, **kwargs):
         try:
             return await original(self, method, url, **kwargs)
         except AssertionError:
