@@ -67,23 +67,24 @@ class GlpSettingsCoordinator(DataUpdateCoordinator):
         # GlpDataCoordinator.
         self.auth = auth
 
+    async def _read_category(self, headers: dict, category: str) -> dict:
+        """GET one settings category; raises the read error instead of hiding it."""
+        async with self._session.get(
+            f"{self._url}/api/machine/settings?category={category}",
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=5),
+        ) as r:
+            r.raise_for_status()
+            data = await r.json(content_type=None)
+        if not isinstance(data, dict):
+            raise ValueError(f"settings category {category} is not a JSON object")
+        return data
+
     async def _fetch_category(self, headers: dict, category: str) -> tuple[str, dict | None]:
+        """Poll one category; a failed category is left out of the result."""
         try:
-            async with self._session.get(
-                f"{self._url}/api/machine/settings?category={category}",
-                headers=headers,
-                timeout=aiohttp.ClientTimeout(total=5),
-            ) as r:
-                if r.status == 401:
-                    # The app handed out a new token (reinstall/restore): drop
-                    # the cached one so the next poll fetches a fresh one.
-                    self.auth.invalidate()
-                    return category, None
-                if r.status >= 400:
-                    return category, None
-                data = await r.json()
-                return category, data if isinstance(data, dict) else None
-        except Exception as err:
+            return category, await self._read_category(headers, category)
+        except GLP_READ_ERRORS as err:
             if self.auth.reject_if_unauthorized(err):
                 _LOGGER.debug("GLP rejected the API token for settings category %s", category)
             else:
@@ -93,29 +94,33 @@ class GlpSettingsCoordinator(DataUpdateCoordinator):
     async def async_fetch_category(self, category: str) -> dict:
         """Fetch one settings category fresh, for read-modify-write entities.
 
-        Raises HomeAssistantError instead of returning None-on-failure like
-        the poll does, so a write is aborted rather than built from a stale
-        snapshot when the machine can't be reached.
+        Raises a translated HomeAssistantError per failure (app unreachable,
+        HTTP error status, invalid body) instead of returning None like the
+        poll does, so a write is aborted rather than built from a stale
+        snapshot. The raw error stays the cause, never the message (#435).
         """
+        headers = await self.auth.headers()
         try:
-            headers = await self.auth.headers()
-            _, payload = await self._fetch_category(headers, category)
-        except Exception as err:
+            return await self._read_category(headers, category)
+        except aiohttp.ClientResponseError as err:
+            self.auth.reject_if_unauthorized(err)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="settings_rejected",
+                translation_placeholders={"category": category, "status": str(err.status)},
+            ) from err
+        except (aiohttp.ClientError, TimeoutError) as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="settings_unreachable",
-                translation_placeholders={
-                    "category": category,
-                    "error": str(err) or type(err).__name__,
-                },
+                translation_placeholders={"category": category},
             ) from err
-        if payload is None:
+        except ValueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="settings_unavailable",
+                translation_key="settings_invalid",
                 translation_placeholders={"category": category},
-            )
-        return payload
+            ) from err
 
     async def _async_update_data(self) -> dict:
         try:
