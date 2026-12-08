@@ -8,7 +8,9 @@ read the port from GET /addons/<slug>/info.
 """
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.config_flow import _supervisor_port
 
@@ -46,11 +48,13 @@ _ADDON_INFO_RESPONSE = {
 
 
 @pytest.fixture(autouse=True)
-def _supervisor_token(monkeypatch):
+def _supervisor_token(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SUPERVISOR_TOKEN", "test-token")
 
 
-async def test_resolves_real_slug_and_returns_port(hass, aioclient_mock) -> None:
+async def test_resolves_real_slug_and_returns_port(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(
         "http://supervisor/addons", json=_ADDONS_LIST_RESPONSE
     )
@@ -65,7 +69,9 @@ async def test_resolves_real_slug_and_returns_port(hass, aioclient_mock) -> None
     assert port == 8123
 
 
-async def test_no_matching_addon_returns_none(hass, aioclient_mock) -> None:
+async def test_no_matching_addon_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     addons_without_glp = {
         "result": "ok",
         "data": {
@@ -83,7 +89,9 @@ async def test_no_matching_addon_returns_none(hass, aioclient_mock) -> None:
     assert port is None
 
 
-async def test_supervisor_unreachable_returns_none(hass, aioclient_mock) -> None:
+async def test_supervisor_unreachable_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(
         "http://supervisor/addons", exc=aiohttp.ClientConnectionError
     )
@@ -94,7 +102,9 @@ async def test_supervisor_unreachable_returns_none(hass, aioclient_mock) -> None
     assert port is None
 
 
-async def test_supervisor_list_error_status_returns_none(hass, aioclient_mock) -> None:
+async def test_supervisor_list_error_status_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://supervisor/addons", status=500)
 
     session = async_get_clientsession(hass)
@@ -104,7 +114,7 @@ async def test_supervisor_list_error_status_returns_none(hass, aioclient_mock) -
 
 
 async def test_no_supervisor_token_returns_none_without_network_call(
-    hass, aioclient_mock, monkeypatch
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
 
