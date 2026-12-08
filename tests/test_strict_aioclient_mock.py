@@ -7,7 +7,9 @@ against the fallback data. These tests pin the guard's own behaviour -- a run
 that leaves an endpoint unmocked is reported, a fully mocked one is not.
 """
 import pytest
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import (
@@ -20,7 +22,7 @@ from tests.common import (
 URL = "http://glp.example.com"
 
 
-async def _setup(hass) -> None:
+async def _setup(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -28,7 +30,9 @@ async def _setup(hass) -> None:
 
 
 @pytest.mark.allow_unmatched_requests
-async def test_guard_records_an_endpoint_the_coordinator_swallowed(hass, aioclient_mock) -> None:
+async def test_guard_records_an_endpoint_the_coordinator_swallowed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """The data coordinator treats /api/maintenance as best-effort: the
     unmocked URL raises inside it, the exception is swallowed and setup still
     succeeds. The guard must report the request all the same."""
@@ -41,7 +45,9 @@ async def test_guard_records_an_endpoint_the_coordinator_swallowed(hass, aioclie
 
 
 @pytest.mark.allow_unmatched_requests
-async def test_guard_fails_the_test_with_the_unmatched_request(hass, aioclient_mock) -> None:
+async def test_guard_fails_the_test_with_the_unmatched_request(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("maintenance",))
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
@@ -53,7 +59,9 @@ async def test_guard_fails_the_test_with_the_unmatched_request(hass, aioclient_m
     assert f"GET {URL}/api/maintenance" in str(failure.value)
 
 
-async def test_guard_stays_quiet_when_every_endpoint_is_mocked(hass, aioclient_mock) -> None:
+async def test_guard_stays_quiet_when_every_endpoint_is_mocked(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL)
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
