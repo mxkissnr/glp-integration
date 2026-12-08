@@ -21,7 +21,7 @@ def _make_entry():
     return entry
 
 
-def _description(tup, key):
+def _description(tup: tuple, key: str):
     return next(d for d in tup if d.key == key)
 
 

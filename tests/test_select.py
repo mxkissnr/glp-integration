@@ -31,7 +31,9 @@ def _make_select():
 
 
 @pytest.mark.asyncio
-async def test_subscribes_to_machine_coordinator_for_state_updates(monkeypatch):
+async def test_subscribes_to_machine_coordinator_for_state_updates(
+    monkeypatch: pytest.MonkeyPatch,
+):
     select, _data_coordinator, machine_coordinator = _make_select()
     # CoordinatorEntity.async_added_to_hass touches self.hass/self.platform
     # internals we don't need for this test — stub it out and only assert

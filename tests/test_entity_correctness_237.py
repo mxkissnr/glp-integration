@@ -9,7 +9,9 @@ id here is silent and permanent for existing installs (#62 precedent).
 from unittest.mock import MagicMock
 
 from homeassistant.components.sensor import SensorStateClass
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.binary_sensor import (
     MACHINE_BINARY_SENSORS,
@@ -124,7 +126,9 @@ def test_additional_machine_suggested_ids_are_unique_per_machine() -> None:
     assert first.suggested_object_id != second.suggested_object_id
 
 
-async def test_deleting_newest_shot_fires_no_event_but_higher_id_does(hass, strict_aioclient_mock) -> None:
+async def test_deleting_newest_shot_fires_no_event_but_higher_id_does(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     events: list[dict] = []
     hass.bus.async_listen(f"{DOMAIN}_shot_completed", lambda event: events.append(event.data))
     coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
@@ -149,7 +153,9 @@ async def test_deleting_newest_shot_fires_no_event_but_higher_id_does(hass, stri
     assert [event["shot_id"] for event in events] == [3]
 
 
-async def test_refresh_survives_malformed_shot_values(hass, strict_aioclient_mock) -> None:
+async def test_refresh_survives_malformed_shot_values(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(
         strict_aioclient_mock,
         URL,
