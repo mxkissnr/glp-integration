@@ -61,9 +61,18 @@ than patching it after installs are already affected.
 - **Tests:** `pytest tests/ -q` (config in `pytest.ini`, `asyncio_mode = auto`).
   Must be green after every change; a newly-failing test is a stop condition.
 - **Lint:** `ruff check .` (config in `pyproject.toml`: `target-version = "py313"`,
-  `line-length = 120`, rule sets `E, F, I, UP, B`). Both are enforced in CI
+  `line-length = 120`, rule sets `E, F, I, UP, B`, plus `ANN001` for the tests, so
+  every test parameter carries a type). Both are enforced in CI
   (`.github/workflows/validate.yml`), alongside HACS, Hassfest and the "Cards" job
   (lint, typecheck, tests and bundle check for `cards/` — see `cards/CLAUDE.md`).
+- **Test conventions** (#434, Home Assistant test guidelines): annotate every test
+  parameter (`hass: HomeAssistant`, `aioclient_mock: AiohttpClientMocker`, ...); put a
+  fixture the test does not read into `@pytest.mark.usefixtures`; take the
+  `mock_config_entry` fixture from the conftest when a test needs the default entry;
+  use `pytest.mark.parametrize` instead of copied tests; use Syrupy snapshots (`snapshot`
+  fixture) only for large payloads, generate them with
+  `pytest <test file> --snapshot-update`, review the generated `.ambr` line by line before
+  committing, and never snapshot redaction or security checks.
 - Add a regression test for every bug fix, following the existing pattern in
   `tests/` (one `test_*.py` per feature/fix area, e.g.
   `test_sensor_suggested_object_id.py`, `test_orders_api_path_traversal.py`).
