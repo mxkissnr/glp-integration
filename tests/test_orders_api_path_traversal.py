@@ -32,7 +32,7 @@ class _FakeUser:
         self.id = "fake-user-id"
 
 
-def _fake_request(hass_user):
+def _fake_request(hass_user: _FakeUser | None):
     return {"hass_user": hass_user}
 
 
@@ -50,7 +50,7 @@ TRAVERSAL_RESTS = [
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", TRAVERSAL_RESTS)
-async def test_orders_get_blocks_traversal(monkeypatch, rest) -> None:
+async def test_orders_get_blocks_traversal(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpOrdersSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -63,7 +63,7 @@ async def test_orders_get_blocks_traversal(monkeypatch, rest) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", TRAVERSAL_RESTS)
-async def test_shots_get_blocks_traversal(monkeypatch, rest) -> None:
+async def test_shots_get_blocks_traversal(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpShotsSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -76,7 +76,7 @@ async def test_shots_get_blocks_traversal(monkeypatch, rest) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", ["../token", "../../api/backup"])
-async def test_orders_post_blocks_traversal_even_for_admin(monkeypatch, rest) -> None:
+async def test_orders_post_blocks_traversal_even_for_admin(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpOrdersSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -89,7 +89,7 @@ async def test_orders_post_blocks_traversal_even_for_admin(monkeypatch, rest) ->
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", ["../token", "../../api/backup"])
-async def test_orders_delete_blocks_traversal_even_for_admin(monkeypatch, rest) -> None:
+async def test_orders_delete_blocks_traversal_even_for_admin(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpOrdersSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -115,7 +115,7 @@ SHOTS_GET_PATHS = ["last", "42"]
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", ORDERS_GET_PATHS)
-async def test_orders_get_allows_real_paths(monkeypatch, rest) -> None:
+async def test_orders_get_allows_real_paths(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpOrdersSubView()
     sentinel = MagicMock(status=200)
     proxy_mock = AsyncMock(return_value=sentinel)
@@ -130,7 +130,7 @@ async def test_orders_get_allows_real_paths(monkeypatch, rest) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", ORDERS_POST_PATHS)
-async def test_orders_post_allows_real_paths(monkeypatch, rest) -> None:
+async def test_orders_post_allows_real_paths(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpOrdersSubView()
     sentinel = MagicMock(status=200)
     proxy_mock = AsyncMock(return_value=sentinel)
@@ -145,7 +145,7 @@ async def test_orders_post_allows_real_paths(monkeypatch, rest) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", SHOTS_GET_PATHS)
-async def test_shots_get_allows_real_paths(monkeypatch, rest) -> None:
+async def test_shots_get_allows_real_paths(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpShotsSubView()
     sentinel = MagicMock(status=200)
     proxy_mock = AsyncMock(return_value=sentinel)

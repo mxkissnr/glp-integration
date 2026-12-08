@@ -24,7 +24,7 @@ class _FakeUser:
         self.id = "fake-user-id"
 
 
-def _fake_request(hass_user):
+def _fake_request(hass_user: _FakeUser | None):
     request = {"hass_user": hass_user}
     return request
 
@@ -47,7 +47,7 @@ def test_forbidden_unless_admin_allows_admin() -> None:
 
 
 @pytest.mark.asyncio
-async def test_orders_root_get_rejected_for_non_admin(monkeypatch) -> None:
+async def test_orders_root_get_rejected_for_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     view = GlpOrdersView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -60,7 +60,7 @@ async def test_orders_root_get_rejected_for_non_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_orders_root_get_allowed_for_admin(monkeypatch) -> None:
+async def test_orders_root_get_allowed_for_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     view = GlpOrdersView()
     sentinel = MagicMock(status=200)
     proxy_mock = AsyncMock(return_value=sentinel)
@@ -74,7 +74,7 @@ async def test_orders_root_get_allowed_for_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_orders_root_post_placed_by_non_admin(monkeypatch) -> None:
+async def test_orders_root_post_placed_by_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     """Placing an order is the customer's action: no admin gate on POST."""
     view = GlpOrdersView()
     sentinel = MagicMock(status=201)
@@ -89,7 +89,7 @@ async def test_orders_root_post_placed_by_non_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_orders_mine_allowed_for_non_admin(monkeypatch) -> None:
+async def test_orders_mine_allowed_for_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Order Card's own order list must keep working for customers."""
     view = GlpOrdersSubView()
     sentinel = MagicMock(status=200)
@@ -104,7 +104,7 @@ async def test_orders_mine_allowed_for_non_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_post_rejected_for_non_admin(monkeypatch) -> None:
+async def test_post_rejected_for_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     view = GlpOrdersSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -117,7 +117,7 @@ async def test_post_rejected_for_non_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_delete_rejected_for_non_admin(monkeypatch) -> None:
+async def test_delete_rejected_for_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     view = GlpOrdersSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -130,7 +130,7 @@ async def test_delete_rejected_for_non_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_post_allowed_for_admin(monkeypatch) -> None:
+async def test_post_allowed_for_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     # "abc123/accept" rather than "menu": #65 restricts POST `rest` to the
     # order-action allowlist (accept/complete/decline) — "menu" POST is a
     # real add-on endpoint but never called through this HA proxy, only via
@@ -148,7 +148,7 @@ async def test_post_allowed_for_admin(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_get_allowed_for_non_admin(monkeypatch) -> None:
+async def test_get_allowed_for_non_admin(monkeypatch: pytest.MonkeyPatch) -> None:
     """GET must stay open to any authenticated user (no admin gate)."""
     view = GlpOrdersSubView()
     sentinel = MagicMock(status=200)
@@ -181,13 +181,13 @@ class _FakeSession:
     def __init__(self) -> None:
         self.requests: list[tuple[str, str]] = []
 
-    def request(self, method, url, **kwargs):
+    def request(self, method: str, url: str, **kwargs):
         self.requests.append((method, url))
         return _FakeUpstreamResponse()
 
 
 @pytest.mark.asyncio
-async def test_orders_root_get_appends_query_string_exactly_once(monkeypatch) -> None:
+async def test_orders_root_get_appends_query_string_exactly_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """GET /api/glp/orders?status=pending must proxy to `.../api/orders?status=pending`.
 
     Regression for the double-append: passing `request.query_string` in the view
@@ -222,7 +222,7 @@ async def test_orders_root_get_appends_query_string_exactly_once(monkeypatch) ->
 
 
 @pytest.mark.asyncio
-async def test_shots_rejected_for_non_numeric_id(monkeypatch) -> None:
+async def test_shots_rejected_for_non_numeric_id(monkeypatch: pytest.MonkeyPatch) -> None:
     view = GlpShotsSubView()
     proxy_mock = AsyncMock()
     monkeypatch.setattr("custom_components.gaggiuino_profiler.orders_api._proxy", proxy_mock)
@@ -235,7 +235,7 @@ async def test_shots_rejected_for_non_numeric_id(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("rest", ["123", "last"])
-async def test_shots_allowed_for_numeric_id_and_last(monkeypatch, rest) -> None:
+async def test_shots_allowed_for_numeric_id_and_last(monkeypatch: pytest.MonkeyPatch, rest: str) -> None:
     view = GlpShotsSubView()
     sentinel = MagicMock(status=200)
     proxy_mock = AsyncMock(return_value=sentinel)
