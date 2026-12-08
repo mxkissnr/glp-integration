@@ -155,6 +155,30 @@ def _make_coordinator(hass: HomeAssistant) -> GlpSettingsCoordinator:
     return GlpSettingsCoordinator(hass, session, URL, GlpAuth(session, URL))
 
 
+@pytest.mark.parametrize(
+    "response",
+    [{"status": 502}, {"exc": aiohttp.ClientConnectionError("boom")}, {"text": "not json"}],
+    ids=["rejected", "unreachable", "invalid"],
+)
+async def test_unavailable_settings_category_raises_a_translated_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    """The former catch-all `settings_unavailable` key is gone (#435): every
+    failure of a settings read raises one of the three specific keys."""
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    aioclient_mock.get(f"{URL}/api/machine/settings?category=boiler", **response)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _make_coordinator(hass).async_fetch_category("boiler")
+
+    assert exc_info.value.translation_key in {
+        "settings_rejected",
+        "settings_unreachable",
+        "settings_invalid",
+    }
+    assert "settings_unavailable" not in _english_exceptions()
+
+
 async def test_rejected_settings_category_raises_a_translated_error(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
