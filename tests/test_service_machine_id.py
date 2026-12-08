@@ -9,8 +9,10 @@ uses the same name, matching its existing /api/machine/live call. Every
 assertion checks the exact query string, so a regression back to `?machine=`
 fails.
 """
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.auth import GlpAuth
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -32,7 +34,7 @@ MACHINES_ONE = [
 ]
 
 
-async def _setup_entry(hass, strict_aioclient_mock):
+async def _setup_entry(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker):
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, status={"machines": MACHINES_ONE})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -41,11 +43,13 @@ async def _setup_entry(hass, strict_aioclient_mock):
     return entry
 
 
-def _calls(strict_aioclient_mock, method: str):
+def _calls(strict_aioclient_mock: AiohttpClientMocker, method: str):
     return [c for c in strict_aioclient_mock.mock_calls if c[0].lower() == method]
 
 
-async def test_maintenance_done_sends_machine_id_query_param(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_done_sends_machine_id_query_param(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{URL}/api/maintenance/descaling/done?machineId=2", json={"ok": True})
 
@@ -59,7 +63,9 @@ async def test_maintenance_done_sends_machine_id_query_param(hass, strict_aiocli
     assert str(posts[0][1]) == f"{URL}/api/maintenance/descaling/done?machineId=2"
 
 
-async def test_maintenance_done_without_machine_sends_no_query(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_done_without_machine_sends_no_query(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{URL}/api/maintenance/descaling/done", json={"ok": True})
 
@@ -71,7 +77,9 @@ async def test_maintenance_done_without_machine_sends_no_query(hass, strict_aioc
     assert str(posts[0][1]) == f"{URL}/api/maintenance/descaling/done"
 
 
-async def test_backup_sends_machine_id_query_param(hass, strict_aioclient_mock) -> None:
+async def test_backup_sends_machine_id_query_param(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.get(f"{URL}/api/backup?machineId=3", json={"shots": []})
 
@@ -83,7 +91,9 @@ async def test_backup_sends_machine_id_query_param(hass, strict_aioclient_mock) 
     assert str(gets[0][1]) == f"{URL}/api/backup?machineId=3"
 
 
-async def test_set_ready_by_sends_machine_id_query_param(hass, strict_aioclient_mock) -> None:
+async def test_set_ready_by_sends_machine_id_query_param(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{URL}/api/preheat/ready-by?machineId=3", json={"ready": False})
 
@@ -95,7 +105,9 @@ async def test_set_ready_by_sends_machine_id_query_param(hass, strict_aioclient_
     assert str(posts[0][1]) == f"{URL}/api/preheat/ready-by?machineId=3"
 
 
-async def test_machine_coordinator_status_request_uses_machine_id(hass, strict_aioclient_mock) -> None:
+async def test_machine_coordinator_status_request_uses_machine_id(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, skip=("machine_status",))
     strict_aioclient_mock.get(f"{URL}/api/machine/status?machineId=2", json={"available": False})
     session = async_get_clientsession(hass)
