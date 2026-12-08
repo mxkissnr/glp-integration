@@ -4,4 +4,9 @@ line-length = 120
 include = ["custom_components/**/*.py", "tests/**/*.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "ANN001"]
+
+[tool.ruff.lint.per-file-ignores]
+# #434: every parameter in the tests carries a type (Home Assistant test guidelines).
+# The integration code is not part of that rule.
+"custom_components/**" = ["ANN001"]
