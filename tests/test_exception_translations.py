@@ -231,7 +231,8 @@ async def test_actions_raise_app_request_rejected_with_the_http_status(
     assert err.translation_key == "app_request_rejected"
     assert err.translation_placeholders == {"status": "500"}
     # The entry is set up, so the English text is available and filled in.
-    assert str(err) == "The GLP app rejected the request (HTTP status 500)."
+    # Home Assistant strips the trailing period of a translated exception message.
+    assert str(err) == "The GLP app rejected the request (HTTP status 500)"
 
 
 async def test_backup_raises_backup_write_failed_when_the_folder_cannot_be_written(
