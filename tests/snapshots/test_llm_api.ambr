@@ -1,0 +1,111 @@
+# serializer version: 1
+# name: test_last_shot
+  dict({
+    'app_reachable': True,
+    'avg_pressure_bar': 9.0,
+    'coffee': 'Ethiopia Guji',
+    'dose_g': 18.0,
+    'drink_type': None,
+    'duration_s': 28.0,
+    'grind_setting': 12,
+    'grinder': 'Niche',
+    'machine': 'Gaggiuino',
+    'profile': 'Adaptive',
+    'rating': 4,
+    'ratio': 2.0,
+    'score': 87,
+    'shot_id': 42,
+    'yield_g': 36.0,
+  })
+# ---
+# name: test_machine_status
+  dict({
+    'active_profile': None,
+    'app_reachable': True,
+    'brewing': False,
+    'firmware': None,
+    'machine': 'Gaggiuino',
+    'machines': list([
+      dict({
+        'default': True,
+        'enabled': True,
+        'id': 1,
+        'name': 'Gaggiuino',
+        'on': True,
+        'reachable': True,
+        'type': 'gaggiuino',
+      }),
+      dict({
+        'default': False,
+        'enabled': True,
+        'id': 2,
+        'name': 'Kitchen GaggiMate',
+        'on': False,
+        'reachable': False,
+        'type': 'gaggimate',
+      }),
+    ]),
+    'preheat_ready': True,
+    'preheat_remaining_s': None,
+    'reachable': True,
+    'ready_by': None,
+    'standby': False,
+    'status': 'online',
+    'target_temperature_c': 93,
+    'temperature_c': 93.1,
+    'water_level_pct': 64,
+  })
+# ---
+# name: test_maintenance_due
+  dict({
+    'app_reachable': True,
+    'due': list([
+      'descaling',
+    ]),
+    'due_soon': list([
+      'backflush',
+    ]),
+    'grinders': dict({
+      'Niche': dict({
+        'days_since': 3,
+        'last_date': '2026-11-04',
+        'progress_pct': 10,
+        'shots_since': 10,
+        'status': 'ok',
+      }),
+    }),
+    'machine': 'Gaggiuino',
+    'never_done': list([
+      'gaskets',
+    ]),
+    'tasks': dict({
+      'backflush': dict({
+        'days_since': 8,
+        'last_date': '2026-10-30',
+        'progress_pct': 85,
+        'shots_since': 40,
+        'status': 'soon',
+        'threshold_days': 10,
+        'threshold_shots': 50,
+      }),
+      'descaling': dict({
+        'days_since': 40,
+        'last_date': '2026-09-01',
+        'progress_pct': 100,
+        'shots_since': 200,
+        'status': 'due',
+        'threshold_days': 30,
+        'threshold_shots': 100,
+      }),
+      'gaskets': dict({
+        'days_since': None,
+        'last_date': None,
+        'progress_pct': 0,
+        'shots_since': 0,
+        'status': 'never',
+        'threshold_days': None,
+        'threshold_shots': None,
+      }),
+    }),
+  })
+# ---

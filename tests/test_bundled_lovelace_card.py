@@ -4,13 +4,15 @@ Lovelace resource on setup, so no manual dashboard resource config is needed."""
 import asyncio
 
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
 
 
-def _extra_js_urls(hass) -> set[str]:
+def _extra_js_urls(hass: HomeAssistant) -> set[str]:
     """The frontend's registered extra JS/module URLs. HA keeps them in a
     `UrlManager` on `hass.data[DATA_EXTRA_MODULE_URL]` -- its `.urls` is a
     frozenset in current core, a plain set in older versions."""
@@ -18,7 +20,7 @@ def _extra_js_urls(hass) -> set[str]:
     return set(getattr(manager, "urls", manager))
 
 
-def _www_get_route_count(hass) -> int:
+def _www_get_route_count(hass: HomeAssistant) -> int:
     """GET routes on the /{DOMAIN}/www path. One async_register_static_paths
     call installs exactly two (aiohttp's StaticResource route + the explicit
     GET fallback route); a second, un-deduped registration would double it."""
@@ -29,7 +31,9 @@ def _www_get_route_count(hass) -> int:
     )
 
 
-async def test_card_registered_as_extra_js_url(hass, strict_aioclient_mock) -> None:
+async def test_card_registered_as_extra_js_url(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -58,7 +62,9 @@ async def test_card_registered_as_extra_js_url(hass, strict_aioclient_mock) -> N
     await hass.async_block_till_done()
 
 
-async def test_frontend_registration_is_idempotent_across_entries(hass, strict_aioclient_mock) -> None:
+async def test_frontend_registration_is_idempotent_across_entries(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     url1, url2 = "http://glp1.example.com", "http://glp2.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url1)
     mock_all_coordinator_endpoints(strict_aioclient_mock, url2)
@@ -81,7 +87,9 @@ async def test_frontend_registration_is_idempotent_across_entries(hass, strict_a
     await hass.async_block_till_done()
 
 
-async def test_concurrent_entry_setups_register_www_path_once(hass, strict_aioclient_mock) -> None:
+async def test_concurrent_entry_setups_register_www_path_once(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     # #193: two config entries (stable + DEV app) set up concurrently must not
     # race on the shared /{DOMAIN}/www static path -- the loser used to hit
     # aiohttp's "already registered" RuntimeError and fail its whole setup.
