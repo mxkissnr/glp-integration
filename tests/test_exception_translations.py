@@ -175,6 +175,7 @@ async def test_unreachable_settings_category_raises_a_translated_error(hass, aio
     assert err.translation_key == "settings_unreachable"
     assert err.translation_placeholders == {"category": "boiler", "error": "boom"}
 
+
 # (action, data, HTTP method, path) of the three domain-wide actions (#433).
 ACTION_REQUESTS = (
     ("maintenance_done", {"task": "descaling"}, "post", "/api/maintenance/descaling/done"),
