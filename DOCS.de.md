@@ -223,11 +223,10 @@ Erkannt aus der Sprache des angemeldeten Home-Assistant-Benutzers, mit der Brows
 | Option | Standard | Beschreibung |
 |---|---|---|
 | URL | *(eingegebene URL)* | URL des GLP-Apps |
-| Poll-Interval | `60` | Aktualisierungsintervall in Sekunden (10–300) |
 
 ## Entities
 
-Alle Sensoren/Entities aktualisieren sich mit dem Poll-Intervall des jeweiligen Coordinators: der Haupt-Coordinator (`coordinator.py`) alle 60 Sekunden (konfigurierbar, s.o.), und der Machine-Coordinator (`machine_coordinator.py`) alle 5 Sekunden für Live-Maschinenwerte. Der Live-Coordinator (`live_coordinator.py`, treibt den `Brewing`-Sensor) wird seit v1.30.0 per SSE-Stream der App in Echtzeit gepusht (nahezu verzögerungsfrei) und fällt nur auf einen 2-Sekunden-Poll zurück, solange dieser Stream nicht verfügbar ist.
+Alle Sensoren/Entities aktualisieren sich mit dem Poll-Intervall des jeweiligen Coordinators: der Haupt-Coordinator (`coordinator.py`) alle 60 Sekunden (fest, wie Home Assistant es für Integrationen verlangt), und der Machine-Coordinator (`machine_coordinator.py`) alle 5 Sekunden für Live-Maschinenwerte. Der Live-Coordinator (`live_coordinator.py`, treibt den `Brewing`-Sensor) wird seit v1.30.0 per SSE-Stream der App in Echtzeit gepusht (nahezu verzögerungsfrei) und fällt nur auf einen 2-Sekunden-Poll zurück, solange dieser Stream nicht verfügbar ist.
 
 ### Namen und Sprachen
 
@@ -397,11 +396,13 @@ Neben den Entities registriert die Integration drei HA-Dienste (`gaggiuino_profi
 
 | Dienst | Beschreibung |
 |---|---|
-| `backup` | Exportiert ein vollständiges GLP-Backup (Shots, Annotationen, Kaffeebibliothek, Blockliste, Papierkorb) über `/api/backup` und schreibt es nach `<config>/glp_backups/`. Feuert danach `gaggiuino_profiler_backup_created` mit dem Dateipfad. |
+| `backup` | Exportiert ein vollständiges GLP-Backup (Shots, Annotationen, Kaffeebibliothek, Blockliste, Papierkorb) über `/api/backup` und schreibt es nach `<config>/glp_backups/`. Feuert danach `gaggiuino_profiler_backup_created` mit dem Dateipfad. Nur für Administratoren: Ein Aufruf durch andere Benutzer wird abgelehnt. |
 | `maintenance_done` | Markiert eine Wartungsaufgabe (`task`: `descaling`, `backflush`, `grouphead`, `gaskets`, `waterfilter` oder `grinder_<id>`) als erledigt und setzt ihren Timer zurück. Wird von der GLP Lovelace-Karte genutzt. |
 | `set_ready_by` | Plant, dass die Maschine bis zu einer Zielzeit (`target_time`) vorgeheizt und bereit ist, über `/api/preheat/ready-by`. Ohne `target_time` wird eine geplante Aufwärmung storniert. Schlägt fehl, wenn das Preheat-Switch-Entity oder der App-Token der App nicht konfiguriert ist. |
 
 Alle drei Dienste akzeptieren optional ein `machine`-Feld (Maschinen-ID aus der Multi-Machine-Registry) — dieses wird als `?machineId=<id>`-Query-Parameter mitgeschickt. `maintenance_done` wertet ihn aus: Die Aufgabe wird auf dieser Maschine als erledigt markiert. `backup` und `set_ready_by` reichen ihn ebenfalls weiter, aber die Endpunkte `/api/backup` und `/api/preheat/ready-by` der App lesen ihn Stand App v2.0.0 noch nicht aus, daher wirken diese beiden vorerst immer auf die Standardmaschine. Ohne `machine` wirken die Dienste auf die Standardmaschine.
+
+Schlägt ein Dienst fehl (kein geladener GLP-Eintrag, App nicht erreichbar, App lehnt die Anfrage ab oder die Backup-Datei lässt sich nicht schreiben), meldet er einen Fehler in deiner Home-Assistant-Sprache, statt still nichts zu tun.
 
 ## HA-Event: `gaggiuino_profiler_shot_completed`
 
