@@ -4,9 +4,9 @@ from datetime import timedelta
 
 import aiohttp
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .auth import GlpAuth
+from .auth import GLP_READ_ERRORS, GlpAuth
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,10 +69,8 @@ class GlpMachineCoordinator(DataUpdateCoordinator):
                 # available=false → return empty dict, entities become unavailable
                 if not data.get("available"):
                     return {}
-        except Exception as err:
-            if self.auth.reject_if_unauthorized(err):
-                raise UpdateFailed("GLP rejected the API token, fetching a new one") from err
-            raise UpdateFailed(f"GLP machine status unreachable: {err}") from err
+        except GLP_READ_ERRORS as err:
+            raise self.auth.update_failed(err, machine=True) from err
 
         # #109: also merge sysState.operationMode/coreVersion/timeAlive from
         # GET /api/machine/live -- operationMode isn't part of /api/machine/status

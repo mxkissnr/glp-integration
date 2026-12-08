@@ -11,9 +11,9 @@ from datetime import timedelta
 import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .auth import GlpAuth
+from .auth import GLP_READ_ERRORS, GlpAuth
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -120,10 +120,8 @@ class GlpSettingsCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         try:
             headers = await self.auth.headers()
-        except Exception as err:
-            if self.auth.reject_if_unauthorized(err):
-                raise UpdateFailed("GLP rejected the API token, fetching a new one") from err
-            raise UpdateFailed(f"GLP machine settings unreachable: {err}") from err
+        except GLP_READ_ERRORS as err:
+            raise self.auth.update_failed(err, machine=True) from err
         results = await asyncio.gather(
             *(self._fetch_category(headers, category) for category in SETTINGS_CATEGORIES)
         )

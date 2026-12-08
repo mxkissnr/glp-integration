@@ -28,8 +28,7 @@
       "init": {
         "title": "Opciones de Gaggiuino Local Profiler",
         "data": {
-          "url": "URL de GLP",
-          "scan_interval": "Intervalo de sondeo (segundos)"
+          "url": "URL de GLP"
         }
       }
     },
@@ -323,6 +322,27 @@
     },
     "request_failed": {
       "message": "La solicitud a la aplicación GLP ha fallado: {error}"
+    },
+    "no_loaded_entry": {
+      "message": "No hay ninguna entrada de Gaggiuino Local Profiler cargada. Comprueba que la integración está configurada y activada."
+    },
+    "app_unreachable": {
+      "message": "No se puede acceder a la aplicación GLP. Comprueba que está en marcha y que Home Assistant puede acceder a ella."
+    },
+    "app_request_rejected": {
+      "message": "La aplicación GLP ha rechazado la solicitud (estado HTTP {status})."
+    },
+    "backup_write_failed": {
+      "message": "No se ha podido escribir el archivo de copia de seguridad en la carpeta glp_backups de tu configuración de Home Assistant."
+    },
+    "backup_invalid": {
+      "message": "La copia de seguridad se ha guardado en la carpeta glp_backups, pero no es una copia de seguridad válida de GLP."
+    },
+    "token_rejected": {
+      "message": "La aplicación GLP ha rechazado el token de la API. Se obtendrá uno nuevo en la próxima actualización."
+    },
+    "machine_unreachable": {
+      "message": "No se ha podido leer la máquina a través de la aplicación GLP. ¿Está la máquina encendida y accesible?"
     }
   },
   "services": {

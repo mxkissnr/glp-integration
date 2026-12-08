@@ -72,7 +72,7 @@ than patching it after installs are already affected.
 
 | File | Interval | Purpose |
 |---|---|---|
-| `coordinator.py` (`GlpDataCoordinator`) | 60 s (`SCAN_INTERVAL_SECONDS` in `const.py`, user-configurable 10–300 s via the options flow) | Shot history, machine status, maintenance, multi-machine registry — most sensors |
+| `coordinator.py` (`GlpDataCoordinator`) | 60 s (`SCAN_INTERVAL_SECONDS` in `const.py`, fixed since #433: HA does not allow user-configurable polling) | Shot history, machine status, maintenance, multi-machine registry — most sensors |
 | `live_coordinator.py` (`GlpLiveCoordinator`) | 2 s (`LIVE_INTERVAL_SECONDS` in `const.py`) | Live brewing state (`Brewing` binary sensor) |
 | `machine_coordinator.py` (`GlpMachineCoordinator`) | 5 s (`MACHINE_INTERVAL_SECONDS`, defined locally in the file) | Live machine values straight from the Gaggiuino controller (pressure, weight, water level, uptime, active profile, steam switch) |
 

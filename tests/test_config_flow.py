@@ -1,11 +1,12 @@
 """Tests for config_flow.py's URL/host validation logic."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.gaggiuino_profiler.const import DOMAIN
+from custom_components.gaggiuino_profiler.const import DOMAIN, SCAN_INTERVAL_SECONDS
 from tests.common import mock_all_coordinator_endpoints
 
 
@@ -109,7 +110,7 @@ async def test_options_flow_rejects_unreachable_new_url(hass, aioclient_mock) ->
     assert result["type"] == "form"
 
     result2 = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"url": "http://new.example.com", "scan_interval": 30}
+        result["flow_id"], {"url": "http://new.example.com"}
     )
 
     assert result2["type"] == "form"
@@ -123,11 +124,47 @@ async def test_options_flow_saves_reachable_new_url(hass, aioclient_mock) -> Non
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result2 = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"url": "http://new.example.com", "scan_interval": 30}
+        result["flow_id"], {"url": "http://new.example.com"}
     )
 
     assert result2["type"] == "create_entry"
     assert result2["data"]["url"] == "http://new.example.com"
+
+
+async def test_options_flow_offers_only_the_url(hass) -> None:
+    """#433: Home Assistant integrations must not make the polling interval configurable."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"url": "http://glp.example.com"})
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert result["type"] == "form"
+    assert [str(key) for key in result["data_schema"].schema] == ["url"]
+
+
+async def test_options_save_drops_a_stored_scan_interval(hass) -> None:
+    url = "http://glp.example.com"
+    entry = MockConfigEntry(domain=DOMAIN, data={"url": url}, options={"url": url, "scan_interval": 15})
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result2 = await hass.config_entries.options.async_configure(result["flow_id"], {"url": url})
+
+    assert result2["type"] == "create_entry"
+    assert entry.options == {"url": url}
+
+
+async def test_stored_scan_interval_is_ignored_on_setup(hass, strict_aioclient_mock) -> None:
+    """An entry saved by an older version with a custom interval still sets up, at the fixed default."""
+    url = "http://glp.example.com"
+    mock_all_coordinator_endpoints(strict_aioclient_mock, url)
+    entry = MockConfigEntry(domain=DOMAIN, data={"url": url}, options={"scan_interval": 15})
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.data.update_interval == timedelta(seconds=SCAN_INTERVAL_SECONDS)
 
 
 def test_every_translation_has_invalid_url() -> None:

@@ -28,8 +28,7 @@
       "init": {
         "title": "Gaggiuino Local Profiler-opties",
         "data": {
-          "url": "GLP-URL",
-          "scan_interval": "Pollinterval (seconden)"
+          "url": "GLP-URL"
         }
       }
     },
@@ -323,6 +322,27 @@
     },
     "request_failed": {
       "message": "Het verzoek aan de GLP-app is mislukt: {error}"
+    },
+    "no_loaded_entry": {
+      "message": "Er is geen Gaggiuino Local Profiler-item geladen. Controleer of de integratie is ingesteld en ingeschakeld."
+    },
+    "app_unreachable": {
+      "message": "De GLP-app is niet bereikbaar. Controleer of de app draait en bereikbaar is vanuit Home Assistant."
+    },
+    "app_request_rejected": {
+      "message": "De GLP-app heeft het verzoek geweigerd (HTTP-status {status})."
+    },
+    "backup_write_failed": {
+      "message": "Het back-upbestand kon niet worden geschreven naar de map glp_backups van je Home Assistant-configuratie."
+    },
+    "backup_invalid": {
+      "message": "De back-up is opgeslagen in de map glp_backups, maar het is geen geldige GLP-back-up."
+    },
+    "token_rejected": {
+      "message": "De GLP-app heeft het API-token geweigerd. Bij de volgende update wordt een nieuw token opgehaald."
+    },
+    "machine_unreachable": {
+      "message": "De machine kon niet via de GLP-app worden gelezen. Staat de machine aan en is ze bereikbaar?"
     }
   },
   "services": {

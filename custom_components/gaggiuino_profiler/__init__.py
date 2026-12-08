@@ -11,15 +11,16 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .auth import GlpAuth
-from .const import CONF_SCAN_INTERVAL, DOMAIN, SCAN_INTERVAL_SECONDS
+from .const import DOMAIN
 from .coordinator import CONF_INSTALL_ID, GlpDataCoordinator
 from .live_coordinator import GlpLiveCoordinator
 from .llm_api import async_register_llm_api
@@ -95,6 +96,28 @@ def _machine_query_suffix(call: ServiceCall) -> str:
     return f"?machineId={machine}" if machine else ""
 
 
+def _loaded_coordinator(hass: HomeAssistant) -> GlpDataCoordinator:
+    """Data coordinator of the first loaded entry, for the domain-wide actions.
+
+    Raises instead of returning silently, so the caller sees that the action did nothing (#433).
+    """
+    runtime_data = _first_loaded_runtime_data(hass)
+    if runtime_data is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_loaded_entry")
+    return runtime_data.data
+
+
+def _request_error(err: aiohttp.ClientError | TimeoutError) -> HomeAssistantError:
+    """Translated error for a failed GLP request of an action, without the raw error text (#433)."""
+    if isinstance(err, aiohttp.ClientResponseError):
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="app_request_rejected",
+            translation_placeholders={"status": str(err.status)},
+        )
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key="app_unreachable")
+
+
 async def _async_register_frontend(hass: HomeAssistant) -> None:
     """Register the HTTP proxy views and the bundled Lovelace cards, once.
 
@@ -148,11 +171,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                     translation_key="invalid_maintenance_task",
                     translation_placeholders={"task": task},
                 )
-            runtime_data = _first_loaded_runtime_data(hass)
-            coord: GlpDataCoordinator | None = runtime_data.data if runtime_data else None
-            if coord is None:
-                _LOGGER.error("maintenance_done: no GLP coordinator available")
-                return
+            coord = _loaded_coordinator(hass)
             try:
                 async with coord._session.post(
                     f"{coord._url}/api/maintenance/{task}/done{_machine_query_suffix(call)}",
@@ -160,9 +179,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                     timeout=aiohttp.ClientTimeout(total=10),
                 ) as r:
                     r.raise_for_status()
-            except Exception as err:
-                _LOGGER.error("maintenance_done(%s) failed: %s", task, err)
-                raise
+            except (aiohttp.ClientError, TimeoutError) as err:
+                raise _request_error(err) from err
             await coord.async_request_refresh()
 
         hass.services.async_register(
@@ -172,11 +190,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
     # Register the backup service once (idempotent)
     if not hass.services.has_service(DOMAIN, "backup"):
         async def _handle_backup(call: ServiceCall) -> None:
-            runtime_data = _first_loaded_runtime_data(hass)
-            coord: GlpDataCoordinator | None = runtime_data.data if runtime_data else None
-            if coord is None:
-                _LOGGER.error("backup: no GLP coordinator available")
-                return
+            coord = _loaded_coordinator(hass)
             backup_dir  = hass.config.path("glp_backups")
             filename    = f"glp-backup-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
             backup_path = os.path.join(backup_dir, filename)
@@ -199,7 +213,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
 
             def _count_backup_shots() -> int:
                 with open(backup_path, encoding="utf-8") as f:
-                    return len(json.load(f).get("shots", []))
+                    backup = json.load(f)
+                shots = backup.get("shots", []) if isinstance(backup, dict) else None
+                if not isinstance(shots, list):
+                    raise ValueError("not a GLP backup")
+                return len(shots)
 
             try:
                 async with coord._session.get(
@@ -215,14 +233,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                         async for chunk in r.content.iter_chunked(64 * 1024):
                             await hass.async_add_executor_job(_write_backup_chunk, chunk)
                         await hass.async_add_executor_job(os.replace, tmp_path, backup_path)
-                    except Exception:
+                    except (aiohttp.ClientError, OSError):
+                        # Never leave a half-written .tmp file behind.
                         await hass.async_add_executor_job(_drop_backup_tmp)
                         raise
-            except Exception as err:
-                _LOGGER.error("backup failed: %s", err)
-                raise
+            # Request errors first: TimeoutError and aiohttp.ClientOSError are OSErrors too.
+            except (aiohttp.ClientError, TimeoutError) as err:
+                raise _request_error(err) from err
+            except OSError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="backup_write_failed"
+                ) from err
 
-            shots = await hass.async_add_executor_job(_count_backup_shots)
+            try:
+                shots = await hass.async_add_executor_job(_count_backup_shots)
+            except (OSError, ValueError) as err:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="backup_invalid") from err
 
             hass.bus.async_fire(
                 f"{DOMAIN}_backup_created",
@@ -232,16 +258,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                 },
             )
 
-        hass.services.async_register(DOMAIN, "backup", _handle_backup, schema=BACKUP_SCHEMA)
+        # Admin only (#433): the action writes a full GLP export into the HA config folder.
+        async_register_admin_service(hass, DOMAIN, "backup", _handle_backup, schema=BACKUP_SCHEMA)
 
     # Register the set_ready_by service once (idempotent)
     if not hass.services.has_service(DOMAIN, "set_ready_by"):
         async def _handle_set_ready_by(call: ServiceCall) -> None:
-            runtime_data = _first_loaded_runtime_data(hass)
-            coord: GlpDataCoordinator | None = runtime_data.data if runtime_data else None
-            if coord is None:
-                _LOGGER.error("set_ready_by: no GLP coordinator available")
-                return
+            coord = _loaded_coordinator(hass)
             target_time = call.data.get("target_time")
             target_at = int(dt_util.as_utc(target_time).timestamp() * 1000) if target_time else None
             try:
@@ -254,7 +277,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                     if r.status == 400:
                         try:
                             body = await r.json(content_type=None)
-                        except Exception:
+                        except (aiohttp.ClientError, ValueError):
                             body = None
                         reason = (
                             (body or {}).get("error") or (body or {}).get("message")
@@ -271,11 +294,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                             translation_key="ready_by_rejected_no_reason",
                         )
                     r.raise_for_status()
-            except HomeAssistantError:
-                raise
-            except Exception as err:
-                _LOGGER.error("set_ready_by failed: %s", err)
-                raise
+            except (aiohttp.ClientError, TimeoutError) as err:
+                raise _request_error(err) from err
             await coord.async_request_refresh()
 
         hass.services.async_register(
@@ -284,10 +304,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
 
     session       = async_get_clientsession(hass)
     url           = entry.options.get("url") or entry.data["url"]
-    scan_interval = entry.options.get(CONF_SCAN_INTERVAL, SCAN_INTERVAL_SECONDS)
 
     auth             = GlpAuth(session, url)
-    coordinator      = GlpDataCoordinator(hass, session, url, scan_interval, auth)
+    # Fixed interval (#433): HA integrations must not make polling configurable. A
+    # scan_interval stored in the options by an older version is ignored.
+    coordinator      = GlpDataCoordinator(hass, session, url, auth=auth)
     await coordinator.async_config_entry_first_refresh()
     # #363: lets a later discovery recognise this app under another address.
     # Written before the update listener below is added, so it causes no reload.
@@ -310,7 +331,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
     # Machine coordinator is best-effort — don't fail setup if machine is unreachable
     try:
         await machine_coordinator.async_config_entry_first_refresh()
-    except Exception:
+    except ConfigEntryNotReady:
         pass
 
     settings_coordinator = GlpSettingsCoordinator(hass, session, url, auth)
@@ -319,7 +340,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
     # its entities just come up unavailable, same convention as `machine`.
     try:
         await settings_coordinator.async_config_entry_first_refresh()
-    except Exception:
+    except ConfigEntryNotReady:
         pass
 
     # #322: the additional-machine entities register their devices as children of

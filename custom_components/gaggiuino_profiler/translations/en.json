@@ -28,8 +28,7 @@
       "init": {
         "title": "Gaggiuino Local Profiler Options",
         "data": {
-          "url": "GLP URL",
-          "scan_interval": "Poll interval (seconds)"
+          "url": "GLP URL"
         }
       }
     },
@@ -323,6 +322,27 @@
     },
     "request_failed": {
       "message": "The request to the GLP app failed: {error}"
+    },
+    "no_loaded_entry": {
+      "message": "No Gaggiuino Local Profiler entry is loaded. Check that the integration is set up and enabled."
+    },
+    "app_unreachable": {
+      "message": "Could not reach the GLP app. Check that it is running and reachable from Home Assistant."
+    },
+    "app_request_rejected": {
+      "message": "The GLP app rejected the request (HTTP status {status})."
+    },
+    "backup_write_failed": {
+      "message": "Could not write the backup file to the glp_backups folder of your Home Assistant configuration."
+    },
+    "backup_invalid": {
+      "message": "The backup was saved to the glp_backups folder, but it is not a valid GLP backup."
+    },
+    "token_rejected": {
+      "message": "The GLP app rejected the API token. A new token is fetched on the next update."
+    },
+    "machine_unreachable": {
+      "message": "Could not read the machine through the GLP app. Is the machine switched on and reachable?"
     }
   },
   "services": {

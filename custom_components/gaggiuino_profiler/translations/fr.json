@@ -28,8 +28,7 @@
       "init": {
         "title": "Options de Gaggiuino Local Profiler",
         "data": {
-          "url": "URL GLP",
-          "scan_interval": "Intervalle d'interrogation (secondes)"
+          "url": "URL GLP"
         }
       }
     },
@@ -323,6 +322,27 @@
     },
     "request_failed": {
       "message": "La requête vers l'application GLP a échoué : {error}"
+    },
+    "no_loaded_entry": {
+      "message": "Aucune entrée Gaggiuino Local Profiler n'est chargée. Vérifiez que l'intégration est configurée et activée."
+    },
+    "app_unreachable": {
+      "message": "Impossible de joindre l'application GLP. Vérifiez qu'elle fonctionne et qu'elle est joignable depuis Home Assistant."
+    },
+    "app_request_rejected": {
+      "message": "L'application GLP a refusé la requête (statut HTTP {status})."
+    },
+    "backup_write_failed": {
+      "message": "Impossible d'écrire le fichier de sauvegarde dans le dossier glp_backups de votre configuration Home Assistant."
+    },
+    "backup_invalid": {
+      "message": "La sauvegarde a été enregistrée dans le dossier glp_backups, mais ce n'est pas une sauvegarde GLP valide."
+    },
+    "token_rejected": {
+      "message": "L'application GLP a refusé le jeton d'API. Un nouveau jeton sera récupéré lors de la prochaine mise à jour."
+    },
+    "machine_unreachable": {
+      "message": "Impossible de lire la machine via l'application GLP. La machine est-elle allumée et joignable ?"
     }
   },
   "services": {

@@ -18,7 +18,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
-from .const import ADDON_SLUG, CONF_SCAN_INTERVAL, DEFAULT_URL, DOMAIN, SCAN_INTERVAL_SECONDS
+from .const import ADDON_SLUG, DEFAULT_URL, DOMAIN
 from .coordinator import CONF_INSTALL_ID, install_id_from_status
 
 _SUPERVISOR_URL = "http://supervisor"
@@ -423,19 +423,15 @@ class GlpConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return GlpOptionsFlow(config_entry)
+        return GlpOptionsFlow()
 
 
 class GlpOptionsFlow(OptionsFlow):
-    def __init__(self, entry: ConfigEntry) -> None:
-        self._entry = entry
-
     async def async_step_init(
         self, user_input: dict | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        current_interval = self._entry.options.get(CONF_SCAN_INTERVAL, SCAN_INTERVAL_SECONDS)
-        current_url = self._entry.options.get("url") or self._entry.data.get("url", DEFAULT_URL)
+        current_url = self.config_entry.options.get("url") or self.config_entry.data.get("url", DEFAULT_URL)
 
         if user_input is not None:
             url = user_input["url"].rstrip("/")
@@ -454,8 +450,5 @@ class GlpOptionsFlow(OptionsFlow):
             errors=errors,
             data_schema=vol.Schema({
                 vol.Required("url", default=current_url): str,
-                vol.Required(CONF_SCAN_INTERVAL, default=current_interval): vol.All(
-                    int, vol.Range(min=10, max=300)
-                ),
             }),
         )

@@ -6,6 +6,8 @@ Home Assistant's `exception-translations` quality-scale rule wants every
 `translations/<lang>.json`, and no positional message, so the frontend shows
 the text in the user's language.
 
+Since #433 the coordinators' `UpdateFailed` follows the same rule; the scan includes it.
+
 `str(err)` is built lazily from the cached English translations, so it only
 yields the filled-in text once an entry of the integration is set up. The
 tests below therefore assert on `translation_key` / `translation_placeholders`
@@ -33,7 +35,7 @@ COMPONENT_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "
 URL = "http://glp.example.com"
 READY_BY_TARGET_AT_MS = 1806566400000  # 2027-03-01T00:00:00Z (epoch-ms)
 
-EXCEPTION_CLASSES = {"HomeAssistantError", "ServiceValidationError"}
+EXCEPTION_CLASSES = {"HomeAssistantError", "ServiceValidationError", "UpdateFailed"}
 PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
 
 
@@ -172,3 +174,105 @@ async def test_unreachable_settings_category_raises_a_translated_error(hass, aio
     err = exc_info.value
     assert err.translation_key == "settings_unreachable"
     assert err.translation_placeholders == {"category": "boiler", "error": "boom"}
+
+
+# (action, data, HTTP method, path) of the three domain-wide actions (#433).
+ACTION_REQUESTS = (
+    ("maintenance_done", {"task": "descaling"}, "post", "/api/maintenance/descaling/done"),
+    ("backup", {}, "get", "/api/backup"),
+    ("set_ready_by", {}, "post", "/api/preheat/ready-by"),
+)
+
+
+@pytest.mark.parametrize(("service", "data"), [(service, data) for service, data, _, _ in ACTION_REQUESTS])
+async def test_actions_raise_a_translated_error_without_a_loaded_entry(
+    hass, strict_aioclient_mock, service, data
+) -> None:
+    entry = await _setup_entry(hass, strict_aioclient_mock)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError) as exc_info:
+        await hass.services.async_call(DOMAIN, service, data, blocking=True)
+
+    assert exc_info.value.translation_key == "no_loaded_entry"
+
+
+@pytest.mark.parametrize(("service", "data", "method", "path"), ACTION_REQUESTS)
+async def test_actions_raise_app_unreachable_when_the_app_cannot_be_reached(
+    hass, strict_aioclient_mock, service, data, method, path
+) -> None:
+    await _setup_entry(hass, strict_aioclient_mock)
+    getattr(strict_aioclient_mock, method)(
+        f"{URL}{path}", exc=aiohttp.ClientConnectionError("connection refused")
+    )
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await hass.services.async_call(DOMAIN, service, data, blocking=True)
+
+    err = exc_info.value
+    assert err.translation_key == "app_unreachable"
+    assert not err.translation_placeholders
+    assert isinstance(err.__cause__, aiohttp.ClientConnectionError)
+    assert "connection refused" not in str(err)
+
+
+@pytest.mark.parametrize(("service", "data", "method", "path"), ACTION_REQUESTS)
+async def test_actions_raise_app_request_rejected_with_the_http_status(
+    hass, strict_aioclient_mock, service, data, method, path
+) -> None:
+    await _setup_entry(hass, strict_aioclient_mock)
+    getattr(strict_aioclient_mock, method)(f"{URL}{path}", status=500)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await hass.services.async_call(DOMAIN, service, data, blocking=True)
+
+    err = exc_info.value
+    assert err.translation_key == "app_request_rejected"
+    assert err.translation_placeholders == {"status": "500"}
+    # The entry is set up, so the English text is available and filled in.
+    # Home Assistant strips the trailing period of a translated exception message.
+    assert str(err) == "The GLP app rejected the request (HTTP status 500)"
+
+
+async def test_backup_raises_backup_write_failed_when_the_folder_cannot_be_written(
+    hass, strict_aioclient_mock, tmp_path
+) -> None:
+    await _setup_entry(hass, strict_aioclient_mock)
+    strict_aioclient_mock.get(f"{URL}/api/backup", json={"glp_backup": True, "shots": []})
+    # A plain file where the backup folder should be: creating the folder fails.
+    blocker = tmp_path / "glp_backups"
+    blocker.write_text("not a folder")
+    real_path = hass.config.path
+    events = []
+    hass.bus.async_listen(f"{DOMAIN}_backup_created", lambda e: events.append(e))
+
+    with (
+        mock.patch.object(
+            hass.config,
+            "path",
+            side_effect=lambda *parts: str(blocker) if parts == ("glp_backups",) else real_path(*parts),
+        ),
+        pytest.raises(HomeAssistantError) as exc_info,
+    ):
+        await hass.services.async_call(DOMAIN, "backup", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    assert exc_info.value.translation_key == "backup_write_failed"
+    assert events == []
+
+
+async def test_backup_raises_backup_invalid_for_a_body_that_is_not_a_backup(
+    hass, strict_aioclient_mock
+) -> None:
+    await _setup_entry(hass, strict_aioclient_mock)
+    strict_aioclient_mock.get(f"{URL}/api/backup", text="not json")
+    events = []
+    hass.bus.async_listen(f"{DOMAIN}_backup_created", lambda e: events.append(e))
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await hass.services.async_call(DOMAIN, "backup", {}, blocking=True)
+    await hass.async_block_till_done()
+
+    assert exc_info.value.translation_key == "backup_invalid"
+    assert events == []
