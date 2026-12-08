@@ -6,9 +6,10 @@ import json
 import os
 
 import pytest
-from homeassistant.core import Context
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import Unauthorized
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, MockUser
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -25,7 +26,7 @@ BACKUP_PAYLOAD = {
 }
 
 
-async def _setup_entry(hass, strict_aioclient_mock):
+async def _setup_entry(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -35,7 +36,9 @@ async def _setup_entry(hass, strict_aioclient_mock):
     return entry, url
 
 
-async def test_backup_writes_file_and_fires_event(hass, strict_aioclient_mock) -> None:
+async def test_backup_writes_file_and_fires_event(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.get(f"{url}/api/backup", json=BACKUP_PAYLOAD)
 
@@ -58,7 +61,9 @@ async def test_backup_writes_file_and_fires_event(hass, strict_aioclient_mock) -
     assert os.path.dirname(path) == backup_dir
 
 
-async def test_backup_failure_does_not_fire_event(hass, strict_aioclient_mock) -> None:
+async def test_backup_failure_does_not_fire_event(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.get(f"{url}/api/backup", status=500)
 
@@ -77,7 +82,9 @@ async def test_backup_failure_does_not_fire_event(hass, strict_aioclient_mock) -
     assert events == []
 
 
-async def test_backup_streams_large_body_to_file(hass, strict_aioclient_mock) -> None:
+async def test_backup_streams_large_body_to_file(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     large_payload = {
         "glp_backup": True,
@@ -100,7 +107,9 @@ async def test_backup_streams_large_body_to_file(hass, strict_aioclient_mock) ->
         assert f.read() == body
 
 
-async def test_backup_rejects_a_non_admin_user(hass, strict_aioclient_mock, hass_read_only_user) -> None:
+async def test_backup_rejects_a_non_admin_user(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, hass_read_only_user: MockUser
+) -> None:
     """#433: the action writes a full GLP export into the HA config folder, so it is admin only."""
     await _setup_entry(hass, strict_aioclient_mock)
     events = []
@@ -115,7 +124,9 @@ async def test_backup_rejects_a_non_admin_user(hass, strict_aioclient_mock, hass
     assert events == []
 
 
-async def test_backup_runs_for_an_admin_user(hass, strict_aioclient_mock, hass_admin_user) -> None:
+async def test_backup_runs_for_an_admin_user(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, hass_admin_user: MockUser
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.get(f"{url}/api/backup", json=BACKUP_PAYLOAD)
     events = []
