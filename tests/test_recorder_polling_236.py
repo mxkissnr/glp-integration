@@ -4,9 +4,11 @@ after a profile switch."""
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.binary_sensor import IsBrewingSensor
 from custom_components.gaggiuino_profiler.coordinator import GlpDataCoordinator
@@ -17,7 +19,7 @@ from tests.common import mock_all_coordinator_endpoints
 URL = "http://glp.example.com"
 
 
-async def _coordinator(hass):
+async def _coordinator(hass: HomeAssistant):
     return GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
 
 
@@ -25,7 +27,7 @@ def _shot(shot_id: int, timestamp: str) -> dict:
     return {"id": shot_id, "timestamp": timestamp}
 
 
-def _shot_urls(aioclient_mock) -> list[str]:
+def _shot_urls(aioclient_mock: AiohttpClientMocker) -> list[str]:
     return [str(call[1]) for call in aioclient_mock.mock_calls]
 
 
@@ -37,7 +39,9 @@ def test_recent_shots_attributes_are_unrecorded() -> None:
     assert {"recent_shots", "machines"} <= GlpSensor._unrecorded_attributes
 
 
-async def test_poll_uses_limit_and_header_count(hass, aioclient_mock) -> None:
+async def test_poll_uses_limit_and_header_count(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     # The shots endpoint is registered per test: the header it must send
     # (X-Shots-Today) is not something the shared helper can express.
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("shots",))
@@ -55,7 +59,9 @@ async def test_poll_uses_limit_and_header_count(hass, aioclient_mock) -> None:
     assert f"{URL}/shots.json" not in urls
 
 
-async def test_old_app_counts_full_list_on_first_and_later_polls(hass, aioclient_mock) -> None:
+async def test_old_app_counts_full_list_on_first_and_later_polls(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     now = dt_util.now().isoformat()
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("shots",))
     aioclient_mock.get(f"{URL}/shots.json?limit=10", json=[_shot(3, now)])
@@ -80,7 +86,9 @@ async def test_old_app_counts_full_list_on_first_and_later_polls(hass, aioclient
     assert urls.count(f"{URL}/shots.json") == 2
 
 
-async def test_failing_status_still_raises_update_failed(hass, aioclient_mock) -> None:
+async def test_failing_status_still_raises_update_failed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(
         aioclient_mock, URL, skip=("shots",), statuses={"status": 500}
     )

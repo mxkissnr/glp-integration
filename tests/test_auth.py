@@ -4,9 +4,11 @@ import asyncio
 
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.auth import GlpAuth
 from custom_components.gaggiuino_profiler.coordinator import GlpDataCoordinator
@@ -76,7 +78,7 @@ class _FakeSession:
         return _FakeRequest(_FakeResponse(status=status))
 
 
-async def test_headers_fetches_and_caches_token(hass, aioclient_mock) -> None:
+async def test_headers_fetches_and_caches_token(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get("http://glp.local:8099/api/token", json={"apiToken": "tok-123"})
     session = async_get_clientsession(hass)
     auth = GlpAuth(session, "http://glp.local:8099")
@@ -90,7 +92,9 @@ async def test_headers_fetches_and_caches_token(hass, aioclient_mock) -> None:
     assert len(aioclient_mock.mock_calls) == 1
 
 
-async def test_headers_empty_when_token_endpoint_errors(hass, aioclient_mock) -> None:
+async def test_headers_empty_when_token_endpoint_errors(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://glp.local:8099/api/token", status=500)
     session = async_get_clientsession(hass)
     auth = GlpAuth(session, "http://glp.local:8099")
@@ -98,7 +102,9 @@ async def test_headers_empty_when_token_endpoint_errors(hass, aioclient_mock) ->
     assert await auth.headers() == {}
 
 
-async def test_headers_empty_when_token_endpoint_unreachable(hass, aioclient_mock) -> None:
+async def test_headers_empty_when_token_endpoint_unreachable(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://glp.local:8099/api/token", exc=aiohttp.ClientConnectionError)
     session = async_get_clientsession(hass)
     auth = GlpAuth(session, "http://glp.local:8099")
@@ -106,7 +112,7 @@ async def test_headers_empty_when_token_endpoint_unreachable(hass, aioclient_moc
     assert await auth.headers() == {}
 
 
-async def test_parallel_headers_fetch_token_once(hass, aioclient_mock) -> None:
+async def test_parallel_headers_fetch_token_once(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
     auth = GlpAuth(async_get_clientsession(hass), URL)
 
@@ -159,7 +165,7 @@ async def test_reject_if_unauthorized_drops_the_token_only_on_401() -> None:
     assert session.token_calls == 2
 
 
-async def test_post_wraps_aiohttp_errors(hass, aioclient_mock) -> None:
+async def test_post_wraps_aiohttp_errors(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
     aioclient_mock.post(
         f"{URL}/api/machine/tare", exc=aiohttp.ClientConnectionError("connection lost")
@@ -174,7 +180,7 @@ async def test_post_wraps_aiohttp_errors(hass, aioclient_mock) -> None:
 
 
 async def test_data_coordinator_401_on_shots_invalidates_cached_token(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     # The app serves /api/status without a token, so the 401 for a stale token
     # comes on the other requests -- /shots.json here (#390).
@@ -197,7 +203,7 @@ async def test_data_coordinator_401_on_shots_invalidates_cached_token(
 
 
 async def test_data_coordinator_401_on_optional_fetch_invalidates_cached_token(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """An optional endpoint answering 401 must drop the token too, without
     failing the whole update (its failure stays a fallback to the default)."""
@@ -217,7 +223,9 @@ async def test_data_coordinator_401_on_optional_fetch_invalidates_cached_token(
     assert token_session.token_calls == 2
 
 
-async def test_live_coordinator_401_invalidates_cached_token(hass, aioclient_mock) -> None:
+async def test_live_coordinator_401_invalidates_cached_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"live_data": 401})
     token_session = _FakeSession(tokens=["old-token", "new-token"])
     auth = GlpAuth(token_session, URL)
@@ -236,7 +244,7 @@ async def test_live_coordinator_401_invalidates_cached_token(hass, aioclient_moc
 
 
 async def test_live_coordinator_event_stream_401_invalidates_cached_token(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"events": 401})
     token_session = _FakeSession(tokens=["old-token", "new-token"])
@@ -255,7 +263,9 @@ async def test_live_coordinator_event_stream_401_invalidates_cached_token(
     assert token_session.token_calls == 2
 
 
-async def test_machine_coordinator_401_invalidates_cached_token(hass, aioclient_mock) -> None:
+async def test_machine_coordinator_401_invalidates_cached_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"machine_status": 401})
     token_session = _FakeSession(tokens=["old-token", "new-token"])
     auth = GlpAuth(token_session, URL)
@@ -273,7 +283,9 @@ async def test_machine_coordinator_401_invalidates_cached_token(hass, aioclient_
     assert token_session.token_calls == 2
 
 
-async def test_settings_coordinator_401_invalidates_cached_token(hass, aioclient_mock) -> None:
+async def test_settings_coordinator_401_invalidates_cached_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"settings": 401})
     token_session = _FakeSession(tokens=["old-token", "new-token"])
     auth = GlpAuth(token_session, URL)
@@ -289,7 +301,9 @@ async def test_settings_coordinator_401_invalidates_cached_token(hass, aioclient
     assert token_session.token_calls == 2
 
 
-async def test_token_request_has_no_authorization_header(hass, aioclient_mock, monkeypatch) -> None:
+async def test_token_request_has_no_authorization_header(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The token request carries no Authorization header, even with
     SUPERVISOR_TOKEN set and a LAN URL."""
     monkeypatch.setenv("SUPERVISOR_TOKEN", "super-secret")
@@ -303,7 +317,9 @@ async def test_token_request_has_no_authorization_header(hass, aioclient_mock, m
     assert "Authorization" not in sent_headers
 
 
-async def test_unreachable_app_raises_a_translated_update_failed(hass, aioclient_mock) -> None:
+async def test_unreachable_app_raises_a_translated_update_failed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """#433: no raw error text in the message, the cause stays attached."""
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"status": 500})
     coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
@@ -318,7 +334,9 @@ async def test_unreachable_app_raises_a_translated_update_failed(hass, aioclient
     assert "500" not in str(err)
 
 
-async def test_unreachable_machine_raises_machine_unreachable(hass, aioclient_mock) -> None:
+async def test_unreachable_machine_raises_machine_unreachable(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"machine_status": 500})
     session = async_get_clientsession(hass)
     coordinator = GlpMachineCoordinator(hass, session, URL, GlpAuth(session, URL))
