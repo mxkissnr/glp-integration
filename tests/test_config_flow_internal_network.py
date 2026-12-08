@@ -9,7 +9,9 @@ falls back to the pre-#75 host-port path (#78) unchanged.
 """
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.config_flow import (
     _addon_hostname,
@@ -34,7 +36,7 @@ _ADDONS_LIST_RESPONSE = {
 
 
 @pytest.fixture(autouse=True)
-def _supervisor_token(monkeypatch):
+def _supervisor_token(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SUPERVISOR_TOKEN", "test-token")
 
 
@@ -58,7 +60,7 @@ def test_addon_hostname_falls_back_to_slug_transform() -> None:
     )
 
 
-async def test_internal_url_returned_when_reachable(hass, aioclient_mock) -> None:
+async def test_internal_url_returned_when_reachable(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
     aioclient_mock.get(
         "http://supervisor/addons/5611d8a7_gaggiuino_local_profiler/info",
@@ -74,7 +76,9 @@ async def test_internal_url_returned_when_reachable(hass, aioclient_mock) -> Non
     assert url == "http://5611d8a7-gaggiuino-local-profiler:8099"
 
 
-async def test_internal_url_prefers_explicit_hostname_field(hass, aioclient_mock) -> None:
+async def test_internal_url_prefers_explicit_hostname_field(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
     aioclient_mock.get(
         "http://supervisor/addons/5611d8a7_gaggiuino_local_profiler/info",
@@ -88,7 +92,7 @@ async def test_internal_url_prefers_explicit_hostname_field(hass, aioclient_mock
     assert url == "http://glp-addon:8099"
 
 
-async def test_internal_url_none_when_probe_fails(hass, aioclient_mock) -> None:
+async def test_internal_url_none_when_probe_fails(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """A wrong hostname guess must fail soft, not raise or wrongly succeed."""
     aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
     aioclient_mock.get(
@@ -106,7 +110,9 @@ async def test_internal_url_none_when_probe_fails(hass, aioclient_mock) -> None:
     assert url is None
 
 
-async def test_internal_url_none_when_no_matching_addon(hass, aioclient_mock) -> None:
+async def test_internal_url_none_when_no_matching_addon(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(
         "http://supervisor/addons",
         json={"result": "ok", "data": {"addons": [{"slug": "core_ssh"}]}},
@@ -118,7 +124,9 @@ async def test_internal_url_none_when_no_matching_addon(hass, aioclient_mock) ->
     assert url is None
 
 
-async def test_internal_url_none_without_supervisor_token(hass, aioclient_mock, monkeypatch) -> None:
+async def test_internal_url_none_without_supervisor_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
 
     session = async_get_clientsession(hass)
@@ -128,7 +136,9 @@ async def test_internal_url_none_without_supervisor_token(hass, aioclient_mock, 
     assert len(aioclient_mock.mock_calls) == 0
 
 
-async def test_auto_discover_url_prefers_internal_over_host_port(hass, aioclient_mock) -> None:
+async def test_auto_discover_url_prefers_internal_over_host_port(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
     aioclient_mock.get(
         "http://supervisor/addons/5611d8a7_gaggiuino_local_profiler/info",
@@ -145,7 +155,7 @@ async def test_auto_discover_url_prefers_internal_over_host_port(hass, aioclient
 
 
 async def test_auto_discover_url_falls_back_to_host_port_when_internal_unreachable(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
     aioclient_mock.get(
@@ -163,7 +173,9 @@ async def test_auto_discover_url_falls_back_to_host_port_when_internal_unreachab
     assert url == "http://localhost:8123"
 
 
-async def test_auto_discover_url_falls_back_to_default_when_nothing_works(hass, aioclient_mock) -> None:
+async def test_auto_discover_url_falls_back_to_default_when_nothing_works(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(
         "http://supervisor/addons", exc=aiohttp.ClientConnectionError
     )
