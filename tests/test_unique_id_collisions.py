@@ -14,9 +14,12 @@ different platform files happen to use. Setting the integration up for real
 checks the same thing without modelling it: whatever the platforms add is what
 gets checked, including the per-additional-machine entities.
 """
+import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import EntityPlatform
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -43,7 +46,7 @@ MACHINES_TWO = [
 ]
 
 
-async def _setup_entry(hass, aioclient_mock) -> MockConfigEntry:
+async def _setup_entry(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> MockConfigEntry:
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(
         aioclient_mock,
@@ -60,7 +63,9 @@ async def _setup_entry(hass, aioclient_mock) -> MockConfigEntry:
     return entry
 
 
-async def _setup_with_entity_capture(hass, aioclient_mock, monkeypatch) -> tuple[MockConfigEntry, list]:
+async def _setup_with_entity_capture(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
+) -> tuple[MockConfigEntry, list]:
     """Set the entry up and return the entry plus every entity it added.
 
     The registry alone is not enough: it is keyed by (domain, platform,
@@ -72,7 +77,7 @@ async def _setup_with_entity_capture(hass, aioclient_mock, monkeypatch) -> tuple
     added: list = []
     original = EntityPlatform.async_add_entities
 
-    async def _record(self, new_entities, *args, **kwargs):
+    async def _record(self, new_entities: list, *args, **kwargs):
         added.extend(new_entities if type(new_entities) is list else list(new_entities))
         return await original(self, new_entities, *args, **kwargs)
 
@@ -82,13 +87,13 @@ async def _setup_with_entity_capture(hass, aioclient_mock, monkeypatch) -> tuple
     return entry, ours
 
 
-def _registered_for(hass, entry) -> list:
+def _registered_for(hass: HomeAssistant, entry: MockConfigEntry) -> list:
     registry = er.async_get(hass)
     return [e for e in registry.entities.values() if e.config_entry_id == entry.entry_id]
 
 
 async def test_every_added_entity_lands_in_the_registry_with_a_unique_id(
-    hass, strict_aioclient_mock, monkeypatch
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     entry, added = await _setup_with_entity_capture(hass, strict_aioclient_mock, monkeypatch)
 
@@ -104,7 +109,9 @@ async def test_every_added_entity_lands_in_the_registry_with_a_unique_id(
     assert len(registered) == len(added)
 
 
-async def test_no_unique_id_is_used_by_two_entities(hass, strict_aioclient_mock, monkeypatch) -> None:
+async def test_no_unique_id_is_used_by_two_entities(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Checked across all platforms at once: the same unique_id in, say,
     sensor.py and binary_sensor.py does not collapse in the registry (the
     platform is part of its key) but does mint a mangled `_2` entity_id."""
@@ -117,7 +124,7 @@ async def test_no_unique_id_is_used_by_two_entities(hass, strict_aioclient_mock,
 
 
 async def test_additional_machine_entities_get_their_own_unique_ids(
-    hass, strict_aioclient_mock, monkeypatch
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The machine-scoped suffix is `{entry_id}_{machine_id}_{key}`, so the
     second machine's entities never share a unique_id with the default
@@ -133,7 +140,9 @@ async def test_additional_machine_entities_get_their_own_unique_ids(
     assert not machine_two & default_machine
 
 
-async def test_no_entity_id_was_collision_mangled(hass, strict_aioclient_mock) -> None:
+async def test_no_entity_id_was_collision_mangled(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """HA resolves an entity_id clash by appending `_2` instead of raising, so
     a collision leaves a silent, permanent dashboard breakage: the card looks
     up the documented entity_id and finds nothing."""
