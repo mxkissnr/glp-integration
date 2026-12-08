@@ -37,6 +37,20 @@ _LOGGER = logging.getLogger(__name__)
 GLP_READ_ERRORS = (aiohttp.ClientError, TimeoutError, ValueError)
 
 
+def request_error(err: aiohttp.ClientError | TimeoutError) -> HomeAssistantError:
+    """Translated error for a failed GLP request, without the raw error text (#433, #435).
+
+    An HTTP error status becomes `app_request_rejected` with that status, anything
+    else (connection error, timeout) `app_unreachable`. Raise it with `from err`."""
+    if isinstance(err, aiohttp.ClientResponseError):
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="app_request_rejected",
+            translation_placeholders={"status": str(err.status)},
+        )
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key="app_unreachable")
+
+
 class GlpAuth:
     """Lazily fetches and caches the GLP `X-GLP-Token` auth header.
 
@@ -123,20 +137,10 @@ class GlpAuth:
         ) as response:
             response.raise_for_status()
 
-    def _fail(self, path: str, err: Exception) -> NoReturn:
-        message = self._describe(err)
-        _LOGGER.error("GLP request failed: %s %s", path, message)
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="request_failed",
-            translation_placeholders={"error": message},
-        ) from err
-
-    @staticmethod
-    def _describe(err: Exception) -> str:
-        if isinstance(err, aiohttp.ClientResponseError):
-            return f"{err.status} {err.message}".strip()
-        return str(err) or type(err).__name__
+    def _fail(self, path: str, err: aiohttp.ClientError | TimeoutError) -> NoReturn:
+        # The raw error goes to the log only; the user sees a translated text.
+        _LOGGER.error("GLP request failed: %s %s", path, err)
+        raise request_error(err) from err
 
     async def _fetch(self) -> None:
         # The token endpoint needs no credentials.
