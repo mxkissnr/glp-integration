@@ -19,10 +19,15 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 SETTINGS_CATEGORIES = ("boiler", "display", "led", "scales", "system")
 
 COMPONENT_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "gaggiuino_profiler"
+
+# URL of the `mock_config_entry` fixture in conftest.py. Test files that use the
+# fixture mock their endpoints on the same address (their own `URL` constant).
+MOCK_URL = "http://glp.example.com"
 
 
 def load_icons() -> dict[str, Any]:
@@ -55,7 +60,7 @@ _FIXED_ENDPOINTS = (
 
 
 def mock_all_coordinator_endpoints(
-    aioclient_mock,
+    aioclient_mock: AiohttpClientMocker,
     url: str,
     *,
     status: Any = None,
@@ -155,7 +160,7 @@ def mock_all_coordinator_endpoints(
 
 
 @contextmanager
-def record_unmatched_requests(aioclient_mock) -> Iterator[list[str]]:
+def record_unmatched_requests(aioclient_mock: AiohttpClientMocker) -> Iterator[list[str]]:
     """Record every request aioclient_mock could not match.
 
     Yields the list of "METHOD url" strings; it fills up while the block runs.
@@ -166,7 +171,7 @@ def record_unmatched_requests(aioclient_mock) -> Iterator[list[str]]:
     mocker_class = type(aioclient_mock)
     original = mocker_class.match_request
 
-    async def recording_match_request(self, method, url, **kwargs):
+    async def recording_match_request(self, method: str, url: Any, **kwargs):
         try:
             return await original(self, method, url, **kwargs)
         except AssertionError:
