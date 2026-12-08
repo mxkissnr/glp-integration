@@ -6,8 +6,10 @@ documents exactly 6 valid shapes (5 fixed names + grinder_<id>) but exposes
 the field as free text in the UI, so nothing upstream of the service handler
 constrained it before this fix."""
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -24,7 +26,7 @@ TRAVERSAL_TASKS = [
 VALID_TASKS = ["descaling", "backflush", "grouphead", "gaskets", "waterfilter", "grinder_left"]
 
 
-async def _setup_entry(hass, aioclient_mock):
+async def _setup_entry(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(aioclient_mock, url)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -35,7 +37,9 @@ async def _setup_entry(hass, aioclient_mock):
 
 
 @pytest.mark.parametrize("task", TRAVERSAL_TASKS)
-async def test_maintenance_done_rejects_disallowed_task(hass, strict_aioclient_mock, task) -> None:
+async def test_maintenance_done_rejects_disallowed_task(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, task: str
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     # No /api/maintenance/.../done mock registered -- if the handler ever
     # reached the HTTP call with a disallowed task, aioclient_mock would
@@ -48,7 +52,7 @@ async def test_maintenance_done_rejects_disallowed_task(hass, strict_aioclient_m
         )
 
 
-def _post_calls_to(aioclient_mock, path: str):
+def _post_calls_to(aioclient_mock: AiohttpClientMocker, path: str):
     return [
         call for call in aioclient_mock.mock_calls
         if call[0].lower() == "post" and str(call[1]).split("?")[0].endswith(path)
@@ -56,7 +60,9 @@ def _post_calls_to(aioclient_mock, path: str):
 
 
 @pytest.mark.parametrize("task", VALID_TASKS)
-async def test_maintenance_done_allows_documented_task(hass, strict_aioclient_mock, task) -> None:
+async def test_maintenance_done_allows_documented_task(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, task: str
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{url}/api/maintenance/{task}/done", json={})
 
