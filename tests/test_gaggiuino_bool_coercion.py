@@ -10,7 +10,10 @@ cast on one of these fields reported permanently ON regardless of the actual
 value -- exactly the failure a test using real Python True/False mock data
 would never catch. These tests build settings payloads with the string
 representation on purpose."""
+from typing import Any
 from unittest.mock import MagicMock
+
+import pytest
 
 from custom_components.gaggiuino_profiler.gaggiuino_bool import (
     coerce_gaggiuino_bool,
@@ -72,52 +75,42 @@ def test_encode_stays_real_bool_when_like_is_bool_or_missing():
 # ── GlpMachineSwitch.is_on with string-typed settings fields ──────────────
 
 
-def _switch(key: str, settings: dict):
+def _switch(key: str, settings: dict[str, Any]):
     coordinator = MagicMock()
     coordinator.data = {"scales": settings, "boiler": settings, "display": settings}
     description = next(d for d in SWITCHES if d.key == key)
     return GlpMachineSwitch(coordinator, _make_entry(), description)
 
 
-def test_switch_is_on_false_for_string_false_field():
-    switch = _switch("bt_scales_enabled", {"btScalesEnabled": "false"})
-    assert switch.is_on is False
-
-
-def test_switch_is_on_true_for_string_true_field():
-    switch = _switch("hw_scales_enabled", {"hwScalesEnabled": "true"})
-    assert switch.is_on is True
-
-
-def test_switch_is_on_still_works_for_real_bool_field():
-    switch = _switch("lcd_close_on_brew_off", {"lcdCloseOnBrewOff": False})
-    assert switch.is_on is False
+@pytest.mark.parametrize(
+    ("key", "settings", "expected"),
+    [
+        ("bt_scales_enabled", {"btScalesEnabled": "false"}, False),
+        ("hw_scales_enabled", {"hwScalesEnabled": "true"}, True),
+        # A real JSON bool still works.
+        ("lcd_close_on_brew_off", {"lcdCloseOnBrewOff": False}, False),
+    ],
+)
+def test_switch_is_on_reads_string_and_real_bools(
+    key: str, settings: dict[str, str | bool], expected: bool
+) -> None:
+    assert _switch(key, settings).is_on is expected
 
 
 # ── GlpLedLight.is_on/effect with string-typed settings fields ────────────
 
 
-def _led_light(settings: dict):
+def _led_light(settings: dict[str, Any]):
     coordinator = MagicMock()
     coordinator.data = {"led": settings}
     return GlpLedLight(coordinator, _make_entry())
 
 
-def test_led_is_on_false_for_string_false_state():
-    light = _led_light({"state": "false", "disco": "false"})
-    assert light.is_on is False
+@pytest.mark.parametrize(("state", "expected"), [("false", False), ("true", True)])
+def test_led_is_on_reads_the_string_state(state: str, expected: bool) -> None:
+    assert _led_light({"state": state, "disco": "false"}).is_on is expected
 
 
-def test_led_is_on_true_for_string_true_state():
-    light = _led_light({"state": "true", "disco": "false"})
-    assert light.is_on is True
-
-
-def test_led_effect_none_for_string_false_disco():
-    light = _led_light({"state": "true", "disco": "false"})
-    assert light.effect == "None"
-
-
-def test_led_effect_disco_for_string_true_disco():
-    light = _led_light({"state": "true", "disco": "true"})
-    assert light.effect == "Disco"
+@pytest.mark.parametrize(("disco", "expected"), [("false", "None"), ("true", "Disco")])
+def test_led_effect_reads_the_string_disco_flag(disco: str, expected: str) -> None:
+    assert _led_light({"state": "true", "disco": disco}).effect == expected

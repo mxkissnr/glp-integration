@@ -12,8 +12,11 @@ strict_aioclient_mock, so a request this file did not mock fails the test.
 `_setup_entry(enable=...)` pre-registers entities that start disabled on new
 installs (#341), so the existing-install path sees them enabled.
 """
+import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -40,7 +43,9 @@ SCALES_SETTINGS = {"forcePredictive": "true", "hwScalesEnabled": "true", "btScal
 SYSTEM_SETTINGS = {"releaseChannel": 1}
 
 
-async def _setup_entry(hass, strict_aioclient_mock, *, enable: tuple[str, ...] = ()):
+async def _setup_entry(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, *, enable: tuple[str, ...] = ()
+):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(
         strict_aioclient_mock,
@@ -74,14 +79,14 @@ async def _setup_entry(hass, strict_aioclient_mock, *, enable: tuple[str, ...] =
     return entry, url
 
 
-def _post_calls(strict_aioclient_mock):
+def _post_calls(strict_aioclient_mock: AiohttpClientMocker):
     return [c for c in strict_aioclient_mock.mock_calls if c[0].lower() == "post"]
 
 
 # ── light.py ────────────────────────────────────────────────────────────
 
 
-async def test_led_light_reads_state_and_color(hass, strict_aioclient_mock) -> None:
+async def test_led_light_reads_state_and_color(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     state = hass.states.get("light.gaggiuino_local_profiler_led")
     assert state is not None
@@ -90,7 +95,9 @@ async def test_led_light_reads_state_and_color(hass, strict_aioclient_mock) -> N
     assert state.attributes["effect"] == "None"
 
 
-async def test_led_light_turn_on_posts_full_category_payload(hass, strict_aioclient_mock) -> None:
+async def test_led_light_turn_on_posts_full_category_payload(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{url}/api/machine/settings/led", json={"success": True})
 
@@ -115,7 +122,9 @@ async def test_led_light_turn_on_posts_full_category_payload(hass, strict_aiocli
     assert body["disco"] == "false"  # unrelated existing field preserved as-is
 
 
-async def test_led_light_turn_off_preserves_color(hass, strict_aioclient_mock) -> None:
+async def test_led_light_turn_off_preserves_color(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{url}/api/machine/settings/led", json={"success": True})
 
@@ -132,7 +141,9 @@ async def test_led_light_turn_off_preserves_color(hass, strict_aioclient_mock) -
 # ── number.py ───────────────────────────────────────────────────────────
 
 
-async def test_number_reads_flat_and_nested_values(hass, strict_aioclient_mock) -> None:
+async def test_number_reads_flat_and_nested_values(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock, enable=("led_tof_min",))
     steam = hass.states.get("number.gaggiuino_local_profiler_steam_set_point")
     assert steam is not None and steam.state == "145"
@@ -140,7 +151,9 @@ async def test_number_reads_flat_and_nested_values(hass, strict_aioclient_mock) 
     assert tof_min is not None and tof_min.state == "5"
 
 
-async def test_number_set_value_merges_into_flat_boiler_field(hass, strict_aioclient_mock) -> None:
+async def test_number_set_value_merges_into_flat_boiler_field(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{url}/api/machine/settings/boiler", json={"success": True})
 
@@ -157,7 +170,9 @@ async def test_number_set_value_merges_into_flat_boiler_field(hass, strict_aiocl
     assert body["mainDivider"] == 2  # sibling field preserved
 
 
-async def test_number_set_value_merges_into_nested_led_field(hass, strict_aioclient_mock) -> None:
+async def test_number_set_value_merges_into_nested_led_field(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, enable=("led_tof_min",))
     strict_aioclient_mock.post(f"{url}/api/machine/settings/led", json={"success": True})
 
@@ -177,13 +192,15 @@ async def test_number_set_value_merges_into_nested_led_field(hass, strict_aiocli
 # ── switch.py ───────────────────────────────────────────────────────────
 
 
-async def test_switch_reads_state(hass, strict_aioclient_mock) -> None:
+async def test_switch_reads_state(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     assert hass.states.get("switch.gaggiuino_local_profiler_brew_delta_state").state == "on"
     assert hass.states.get("switch.gaggiuino_local_profiler_dream_steam_state").state == "off"
 
 
-async def test_switch_turn_on_merges_into_category_payload(hass, strict_aioclient_mock) -> None:
+async def test_switch_turn_on_merges_into_category_payload(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{url}/api/machine/settings/scales", json={"success": True})
 
@@ -205,49 +222,33 @@ async def test_switch_turn_on_merges_into_category_payload(hass, strict_aioclien
 # ── button.py ───────────────────────────────────────────────────────────
 
 
-async def test_tare_button_posts_to_tare_endpoint(hass, strict_aioclient_mock) -> None:
-    entry, url = await _setup_entry(hass, strict_aioclient_mock)
-    strict_aioclient_mock.post(f"{url}/api/machine/tare", json={"ok": True})
+@pytest.mark.parametrize(
+    ("entity_id", "path"),
+    [
+        ("button.gaggiuino_local_profiler_tare_scale", "/api/machine/tare"),
+        ("button.gaggiuino_local_profiler_save_settings", "/api/machine/settings/save"),
+        ("button.gaggiuino_local_profiler_save_active_profile", "/api/machine/profile/save"),
+    ],
+)
+async def test_button_posts_to_its_endpoint(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, entity_id: str, path: str
+) -> None:
+    _, url = await _setup_entry(hass, strict_aioclient_mock)
+    strict_aioclient_mock.post(f"{url}{path}", json={"ok": True})
 
-    await hass.services.async_call(
-        "button", "press", {"entity_id": "button.gaggiuino_local_profiler_tare_scale"}, blocking=True
-    )
+    await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
     await hass.async_block_till_done()
 
     _, called_url, _, _ = _post_calls(strict_aioclient_mock)[0]
-    assert str(called_url).endswith("/api/machine/tare")
-
-
-async def test_save_settings_button_posts_to_settings_save(hass, strict_aioclient_mock) -> None:
-    entry, url = await _setup_entry(hass, strict_aioclient_mock)
-    strict_aioclient_mock.post(f"{url}/api/machine/settings/save", json={"ok": True})
-
-    await hass.services.async_call(
-        "button", "press", {"entity_id": "button.gaggiuino_local_profiler_save_settings"}, blocking=True
-    )
-    await hass.async_block_till_done()
-
-    _, called_url, _, _ = _post_calls(strict_aioclient_mock)[0]
-    assert str(called_url).endswith("/api/machine/settings/save")
-
-
-async def test_save_active_profile_button_posts_to_profile_save(hass, strict_aioclient_mock) -> None:
-    entry, url = await _setup_entry(hass, strict_aioclient_mock)
-    strict_aioclient_mock.post(f"{url}/api/machine/profile/save", json={"ok": True})
-
-    await hass.services.async_call(
-        "button", "press", {"entity_id": "button.gaggiuino_local_profiler_save_active_profile"}, blocking=True
-    )
-    await hass.async_block_till_done()
-
-    _, called_url, _, _ = _post_calls(strict_aioclient_mock)[0]
-    assert str(called_url).endswith("/api/machine/profile/save")
+    assert str(called_url).endswith(path)
 
 
 # ── select.py: GlpOperationModeSelect / GlpReleaseChannelSelect ──────────
 
 
-async def test_operation_mode_select_options_exclude_brew_manual(hass, strict_aioclient_mock) -> None:
+async def test_operation_mode_select_options_exclude_brew_manual(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     state = hass.states.get("select.gaggiuino_local_profiler_operation_mode")
     assert state is not None
@@ -257,14 +258,18 @@ async def test_operation_mode_select_options_exclude_brew_manual(hass, strict_ai
     }
 
 
-async def test_operation_mode_select_current_option_from_live_sys_state(hass, strict_aioclient_mock) -> None:
+async def test_operation_mode_select_current_option_from_live_sys_state(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     # sysState.operationMode == 4 in the mocked /api/machine/live -> STEAM
     state = hass.states.get("select.gaggiuino_local_profiler_operation_mode")
     assert state.state == "STEAM"
 
 
-async def test_operation_mode_select_posts_mode_and_refreshes(hass, strict_aioclient_mock) -> None:
+async def test_operation_mode_select_posts_mode_and_refreshes(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{url}/api/machine/opmode", json={"ok": True})
 
@@ -293,7 +298,9 @@ async def test_operation_mode_select_posts_mode_and_refreshes(hass, strict_aiocl
     assert _machine_status_gets() == gets_before + 1
 
 
-async def test_release_channel_select_reads_and_writes(hass, strict_aioclient_mock) -> None:
+async def test_release_channel_select_reads_and_writes(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     state = hass.states.get("select.gaggiuino_local_profiler_release_channel")
     assert state is not None

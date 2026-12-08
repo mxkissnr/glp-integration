@@ -5,6 +5,7 @@ available instead of deriving it from a version comparison. Gaggiuino and
 GaggiMate release tags are not reliably comparable as versions, so the machine
 firmware entity reports the app's own `updateAvailable` flag instead.
 """
+from typing import Any
 from unittest.mock import MagicMock
 
 from custom_components.gaggiuino_profiler.update import GlpMachineFirmwareUpdate
@@ -18,7 +19,7 @@ def _make_entry():
     return entry
 
 
-def _make_entity(data):
+def _make_entity(data: dict[str, Any] | None):
     coordinator = MagicMock()
     coordinator.data = data
     return GlpMachineFirmwareUpdate(coordinator, _make_entry())

@@ -4,7 +4,9 @@ SETTINGS_CATEGORIES in parallel, isolating a single category's failure
 (machine unreachable, 501 on a non-Gaggiuino machine, etc.) from the rest
 instead of failing the whole update."""
 import aiohttp
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.auth import GlpAuth
 from custom_components.gaggiuino_profiler.settings_coordinator import (
@@ -16,7 +18,7 @@ from tests.common import mock_all_coordinator_endpoints
 URL = "http://glp.example.com"
 
 
-def _make_coordinator(hass) -> GlpSettingsCoordinator:
+def _make_coordinator(hass: HomeAssistant) -> GlpSettingsCoordinator:
     session = async_get_clientsession(hass)
     auth = GlpAuth(session, URL)
     return GlpSettingsCoordinator(hass, session, URL, auth)
@@ -29,7 +31,7 @@ def _settings_url(category: str) -> str:
 SETTINGS_PAYLOADS = {name: {"ok": name} for name in SETTINGS_CATEGORIES}
 
 
-async def test_fetches_every_category(hass, aioclient_mock) -> None:
+async def test_fetches_every_category(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, settings=SETTINGS_PAYLOADS)
     coordinator = _make_coordinator(hass)
 
@@ -40,7 +42,9 @@ async def test_fetches_every_category(hass, aioclient_mock) -> None:
     assert data["led"] == {"ok": "led"}
 
 
-async def test_isolates_a_single_category_failure(hass, aioclient_mock) -> None:
+async def test_isolates_a_single_category_failure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     # aioclient_mock answers with the first matching registration, so the
     # failing category goes in before the shared set.
     aioclient_mock.get(_settings_url("scales"), exc=aiohttp.ClientConnectionError)
@@ -53,7 +57,7 @@ async def test_isolates_a_single_category_failure(hass, aioclient_mock) -> None:
     assert set(data.keys()) == set(SETTINGS_CATEGORIES) - {"scales"}
 
 
-async def test_isolates_a_501_response(hass, aioclient_mock) -> None:
+async def test_isolates_a_501_response(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """501 == machine type doesn't support the settings proxy for that
     category (or at all, on a non-Gaggiuino machine)."""
     aioclient_mock.get(_settings_url("system"), status=501)
@@ -65,7 +69,9 @@ async def test_isolates_a_501_response(hass, aioclient_mock) -> None:
     assert "system" not in data
 
 
-async def test_every_category_unreachable_returns_empty_dict(hass, aioclient_mock) -> None:
+async def test_every_category_unreachable_returns_empty_dict(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     for category in SETTINGS_CATEGORIES:
         aioclient_mock.get(_settings_url(category), exc=aiohttp.ClientConnectionError)
     # The categories above win over the shared set's defaults (first match).

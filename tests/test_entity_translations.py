@@ -16,10 +16,12 @@ import re
 from pathlib import Path
 
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import UNDEFINED
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.binary_sensor import (
     MACHINE_BINARY_SENSORS,
@@ -265,7 +267,7 @@ def test_every_icon_belongs_to_an_entity_translation_key() -> None:
             assert section["default"].startswith("mdi:"), (platform, key)
 
 
-async def _setup(hass, aioclient_mock, language: str = "en-US"):
+async def _setup(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, language: str = "en-US"):
     hass.config.language = language
     mock_all_coordinator_endpoints(aioclient_mock, URL, status={"machines": MACHINES_ONE})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
@@ -275,7 +277,9 @@ async def _setup(hass, aioclient_mock, language: str = "en-US"):
     return entry
 
 
-async def test_english_entity_names_come_from_the_translation_file(hass, strict_aioclient_mock) -> None:
+async def test_english_entity_names_come_from_the_translation_file(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup(hass, strict_aioclient_mock)
 
     state = hass.states.get("sensor.gaggiuino_local_profiler_machine_status")
@@ -288,7 +292,7 @@ async def test_english_entity_names_come_from_the_translation_file(hass, strict_
     assert not shot_count.attributes["friendly_name"].endswith("Shot Count")
 
 
-async def test_german_keeps_the_entity_ids(hass, strict_aioclient_mock) -> None:
+async def test_german_keeps_the_entity_ids(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     entry = await _setup(hass, strict_aioclient_mock, language="de")
 
     registry = er.async_get(hass)
@@ -329,7 +333,7 @@ def test_device_info_carries_the_group_translation_key() -> None:
             assert info == expected, (group, parent_device_id)
 
 
-def _group_device(hass, entry, group):
+def _group_device(hass: HomeAssistant, entry: MockConfigEntry, group: str):
     registry = dr.async_get(hass)
     identifier = (DOMAIN, f"{entry.entry_id}_group_{group}")
     if HAS_CHILD_DEVICES:
@@ -338,7 +342,9 @@ def _group_device(hass, entry, group):
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_child_devices_are_named_from_their_translation_key(hass, strict_aioclient_mock) -> None:
+async def test_child_devices_are_named_from_their_translation_key(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     english = _translations("en")["device"]
@@ -349,7 +355,9 @@ async def test_child_devices_are_named_from_their_translation_key(hass, strict_a
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_german_shows_the_german_entity_and_device_names(hass, strict_aioclient_mock) -> None:
+async def test_german_shows_the_german_entity_and_device_names(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock, language="de")
 
     shot_count = hass.states.get("sensor.gaggiuino_local_profiler_shot_count")
@@ -392,7 +400,9 @@ def test_no_child_device_entity_name_repeats_its_device_name() -> None:
                 assert device not in name, (language, platform, key, name, device)
 
 
-async def test_german_control_and_event_entity_ids_stay_the_same(hass, strict_aioclient_mock) -> None:
+async def test_german_control_and_event_entity_ids_stay_the_same(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """suggested_object_id is pinned, so a German run derives the same ids."""
     entry = await _setup(hass, strict_aioclient_mock, language="de")
 
@@ -416,7 +426,7 @@ async def test_german_control_and_event_entity_ids_stay_the_same(hass, strict_ai
 
 
 async def test_english_control_and_event_names_come_from_the_translation_file(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     await _setup(hass, strict_aioclient_mock)
 

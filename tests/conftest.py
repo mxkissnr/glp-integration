@@ -1,18 +1,21 @@
 """Global fixtures for the glp-integration test suite."""
 import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from tests.common import fail_on_unmatched_requests, record_unmatched_requests
+from custom_components.gaggiuino_profiler.const import DOMAIN
+from tests.common import MOCK_URL, fail_on_unmatched_requests, record_unmatched_requests
 
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
+def auto_enable_custom_integrations(enable_custom_integrations: None):
     yield
 
 
 @pytest.fixture(autouse=True)
-def _fail_on_unmatched_requests(request):
+def _fail_on_unmatched_requests(request: pytest.FixtureRequest):
     """Fail the test if it reaches an endpoint it did not mock.
 
     Runs for every test that takes aioclient_mock, directly or through
@@ -39,10 +42,26 @@ def _fail_on_unmatched_requests(request):
 
 
 @pytest.fixture
-def strict_aioclient_mock(aioclient_mock):
+def strict_aioclient_mock(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     """Name the guard explicitly at the call site.
 
     The guard itself is autouse now, so this is an alias: test files that
     already spell out `strict_aioclient_mock` keep working unchanged.
     """
     return aioclient_mock
+
+
+@pytest.fixture
+def mock_config_entry() -> MockConfigEntry:
+    """A GLP config entry as the manual config flow creates it.
+
+    Not added to hass: the test calls `mock_config_entry.add_to_hass(hass)`
+    itself, after it has mocked the endpoints. Tests that need other data
+    (another URL, options, a stored install id) build their own entry.
+    """
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="glp.example.com",
+        data={"url": MOCK_URL},
+        unique_id=MOCK_URL,
+    )

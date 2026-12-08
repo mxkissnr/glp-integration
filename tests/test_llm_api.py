@@ -7,11 +7,16 @@ coordinators hold: no HTTP request, no service call, no state change.
 """
 import json
 from datetime import UTC, datetime
+from typing import Any
 from unittest import mock
 
-from homeassistant.core import Context
+import pytest
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import llm
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from syrupy.assertion import SnapshotAssertion
+from syrupy.filters import props
 
 from custom_components.gaggiuino_profiler import llm_api
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -27,7 +32,7 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(microsecond=0)
 
 
-def _status() -> dict:
+def _status() -> dict[str, Any]:
     return {
         "shotCount": 120,
         "machineReachable": True,
@@ -41,7 +46,7 @@ def _status() -> dict:
     }
 
 
-def _shots() -> list:
+def _shots() -> list[dict[str, Any]]:
     return [
         {
             "id": 42,
@@ -64,7 +69,7 @@ def _shots() -> list:
     ]
 
 
-def _maintenance() -> dict:
+def _maintenance() -> dict[str, Any]:
     return {
         "descaling": {"status": "due", "pct": 1.0, "daysSince": 40, "shotsSince": 200,
                       "lastDate": "2026-09-01", "threshold_shots": 100, "threshold_days": 30},
@@ -76,7 +81,14 @@ def _maintenance() -> dict:
     }
 
 
-async def _setup(hass, aioclient_mock, *, url: str = URL, title: str = "Stable", **overrides) -> MockConfigEntry:
+async def _setup(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    url: str = URL,
+    title: str = "Stable",
+    **overrides: Any,
+) -> MockConfigEntry:
     payloads = {
         "status": _status(),
         "shots": _shots(),
@@ -94,7 +106,7 @@ async def _setup(hass, aioclient_mock, *, url: str = URL, title: str = "Stable",
     return entry
 
 
-def _snapshot_states(hass) -> list:
+def _snapshot_states(hass: HomeAssistant) -> list[tuple[str, str, dict[str, Any]]]:
     return [(state.entity_id, state.state, dict(state.attributes)) for state in hass.states.async_all()]
 
 
@@ -108,11 +120,11 @@ def _llm_context() -> llm.LLMContext:
     )
 
 
-async def _instance(hass, entry: MockConfigEntry) -> llm.APIInstance:
+async def _instance(hass: HomeAssistant, entry: MockConfigEntry) -> llm.APIInstance:
     return await llm.async_get_api(hass, f"{DOMAIN}-{entry.entry_id}", _llm_context())
 
 
-async def _call(hass, entry: MockConfigEntry, tool_name: str):
+async def _call(hass: HomeAssistant, entry: MockConfigEntry, tool_name: str) -> Any:
     """Call one tool of the entry's API the way the llm helper does.
 
     `APIInstance.async_call_tool` imports the conversation component for its
@@ -125,12 +137,14 @@ async def _call(hass, entry: MockConfigEntry, tool_name: str):
     return await tool.async_call(hass, llm.ToolInput(tool_name=tool_name, tool_args={}), instance.llm_context)
 
 
-def _data(result) -> dict:
+def _data(result: Any) -> dict[str, Any]:
     """The tool payload, whether the helper wrapped it in ToolResult or not."""
     return result.data if isinstance(getattr(result, "data", None), dict) else result
 
 
-async def test_registers_one_api_per_entry(hass, strict_aioclient_mock) -> None:
+async def test_registers_one_api_per_entry(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     apis = {api.id: api for api in llm.async_get_apis(hass)}
@@ -145,7 +159,9 @@ async def test_registers_one_api_per_entry(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_last_shot(hass, strict_aioclient_mock) -> None:
+async def test_last_shot(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, snapshot: SnapshotAssertion
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     result = await _call(hass, entry, "glp_last_shot")
@@ -154,28 +170,16 @@ async def test_last_shot(hass, strict_aioclient_mock) -> None:
         assert isinstance(result, llm.ToolResult)
         assert result.error is False
     data = _data(result)
-    assert data["machine"] == "Gaggiuino"
-    assert data["shot_id"] == 42
-    assert data["profile"] == "Adaptive"
-    assert data["duration_s"] == 28.0
-    assert data["yield_g"] == 36.0
-    assert data["dose_g"] == 18.0
-    assert data["ratio"] == 2.0
-    assert data["avg_pressure_bar"] == 9.0
-    assert data["rating"] == 4
-    assert data["coffee"] == "Ethiopia Guji"
-    assert data["grinder"] == "Niche"
-    assert data["score"] == 87
-    assert data["grind_setting"] == 12
+    # `time` is relative to now: checked here, left out of the snapshot.
     assert data["time"] is not None
-    assert data["app_reachable"] is True
+    assert data == snapshot(exclude=props("time"))
     assert json.dumps(data)
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
 
-async def test_shots_today(hass, strict_aioclient_mock) -> None:
+async def test_shots_today(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     data = _data(await _call(hass, entry, "glp_shots_today"))
@@ -190,51 +194,37 @@ async def test_shots_today(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_maintenance_due(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_due(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, snapshot: SnapshotAssertion
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     data = _data(await _call(hass, entry, "glp_maintenance_due"))
 
-    assert data["machine"] == "Gaggiuino"
-    assert data["due"] == ["descaling"]
-    assert data["due_soon"] == ["backflush"]
-    assert data["never_done"] == ["gaskets"]
-    assert data["tasks"]["descaling"]["progress_pct"] == 100
-    assert data["tasks"]["descaling"]["threshold_shots"] == 100
-    assert data["tasks"]["descaling"]["threshold_days"] == 30
-    assert data["tasks"]["backflush"]["progress_pct"] == 85
-    assert data["tasks"]["gaskets"]["status"] == "never"
-    assert data["grinders"]["Niche"]["status"] == "ok"
-    assert data["grinders"]["Niche"]["days_since"] == 3
+    assert data == snapshot
     assert json.dumps(data)
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
 
-async def test_machine_status(hass, strict_aioclient_mock) -> None:
+async def test_machine_status(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, snapshot: SnapshotAssertion
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     data = _data(await _call(hass, entry, "glp_machine_status"))
 
-    assert data["machine"] == "Gaggiuino"
-    assert data["status"] == "online"
-    assert data["reachable"] is True
-    assert data["preheat_ready"] is True
-    assert data["temperature_c"] == 93.1
-    assert data["target_temperature_c"] == 93
-    assert data["brewing"] is False
-    assert data["water_level_pct"] == 64
-    assert data["app_reachable"] is True
-    assert len(data["machines"]) == 2
-    assert data["machines"][0]["default"] is True
+    # `last_sync` is relative to now: checked here, left out of the snapshot.
+    assert data["last_sync"] is not None
+    assert data == snapshot(exclude=props("last_sync"))
     assert json.dumps(data)
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
 
 
-async def test_empty_app(hass, strict_aioclient_mock) -> None:
+async def test_empty_app(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     entry = await _setup(hass, strict_aioclient_mock, shots=[], maintenance={})
 
     last_shot = _data(await _call(hass, entry, "glp_last_shot"))
@@ -251,7 +241,9 @@ async def test_empty_app(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_missing_optional_fields(hass, strict_aioclient_mock) -> None:
+async def test_missing_optional_fields(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """An app without a machine registry and without scores must not break a tool."""
     entry = await _setup(
         hass,
@@ -283,7 +275,9 @@ async def test_missing_optional_fields(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_stale_data_reports_unreachable(hass, strict_aioclient_mock) -> None:
+async def test_stale_data_reports_unreachable(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
     entry.runtime_data.data.last_update_success = False
 
@@ -294,7 +288,7 @@ async def test_stale_data_reports_unreachable(hass, strict_aioclient_mock) -> No
     await hass.async_block_till_done()
 
 
-async def test_tools_are_read_only(hass, strict_aioclient_mock) -> None:
+async def test_tools_are_read_only(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
     instance = await _instance(hass, entry)
 
@@ -332,7 +326,7 @@ async def test_tools_are_read_only(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_unload_and_reload(hass, strict_aioclient_mock) -> None:
+async def test_unload_and_reload(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
     api_id = f"{DOMAIN}-{entry.entry_id}"
 
@@ -348,7 +342,7 @@ async def test_unload_and_reload(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_two_entries_coexist(hass, strict_aioclient_mock) -> None:
+async def test_two_entries_coexist(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     first = await _setup(hass, strict_aioclient_mock, url=URL, title="Stable")
     second = await _setup(hass, strict_aioclient_mock, url=URL2, title="DEV")
 
@@ -367,7 +361,9 @@ async def test_two_entries_coexist(hass, strict_aioclient_mock) -> None:
     await hass.async_block_till_done()
 
 
-async def test_plain_dict_on_older_home_assistant(hass, strict_aioclient_mock, monkeypatch) -> None:
+async def test_plain_dict_on_older_home_assistant(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
     monkeypatch.setattr(llm_api, "_TOOL_RESULT", None)
 

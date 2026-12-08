@@ -15,9 +15,11 @@ import logging
 from unittest import mock
 
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler import entity as entity_module
 from custom_components.gaggiuino_profiler.binary_sensor import GlpAdditionalMachineReachableSensor
@@ -59,7 +61,7 @@ class _RecordingChildDeviceInfo(dict):
         super().__init__(kwargs)
 
 
-async def _setup(hass, strict_aioclient_mock):
+async def _setup(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker):
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, status={"machines": MACHINES_TWO})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -68,23 +70,23 @@ async def _setup(hass, strict_aioclient_mock):
     return entry
 
 
-def _main_device(hass, entry):
+def _main_device(hass: HomeAssistant, entry: MockConfigEntry):
     return dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
 
 
-def _additional_device(hass, entry):
+def _additional_device(hass: HomeAssistant, entry: MockConfigEntry):
     registry = dr.async_get(hass)
     if HAS_CHILD_DEVICES:
         return registry.async_get_child_device_by_identifier((DOMAIN, f"{entry.entry_id}_2"), entry.entry_id)
     return registry.async_get_device_by_identifier((DOMAIN, f"{entry.entry_id}_2"), entry.entry_id)
 
 
-def _entity_ids_by_unique_id(hass) -> dict[str, str]:
+def _entity_ids_by_unique_id(hass: HomeAssistant) -> dict[str, str]:
     return {item.unique_id: item.entity_id for item in er.async_get(hass).entities.values()}
 
 
 @pytest.mark.parametrize("entity_class", [GlpAdditionalMachineSensor, GlpAdditionalMachineReachableSensor])
-def test_additional_machine_device_info_is_a_child_of_the_glp_device(entity_class) -> None:
+def test_additional_machine_device_info_is_a_child_of_the_glp_device(entity_class: type) -> None:
     """Both entity kinds must build the child shape themselves: the registry
     raises DeviceInfoError when one of them registers a main device for the
     same identifiers."""
@@ -121,7 +123,9 @@ def test_additional_machine_device_info_falls_back_to_via_device() -> None:
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_additional_machine_is_a_child_device_of_the_glp_device(hass, strict_aioclient_mock, caplog) -> None:
+async def test_additional_machine_is_a_child_device_of_the_glp_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, caplog: pytest.LogCaptureFixture
+) -> None:
     caplog.set_level(logging.WARNING)
     entry = await _setup(hass, strict_aioclient_mock)
 
@@ -144,7 +148,9 @@ async def test_additional_machine_is_a_child_device_of_the_glp_device(hass, stri
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_every_entity_of_the_additional_machine_shares_its_child_device(hass, strict_aioclient_mock) -> None:
+async def test_every_entity_of_the_additional_machine_shares_its_child_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Mixing a ChildDeviceInfo with a main-device DeviceInfo for the same
     identifiers raises DeviceInfoError, so both entities landing on the same
     child device is what proves none of them builds its own DeviceInfo."""
@@ -157,7 +163,9 @@ async def test_every_entity_of_the_additional_machine_shares_its_child_device(ha
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_existing_via_device_is_converted_to_a_child_device_in_place(hass, strict_aioclient_mock) -> None:
+async def test_existing_via_device_is_converted_to_a_child_device_in_place(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Migration: an install that already has the extra machine as its own
     via_device-linked device keeps the device id and both entity ids."""
     with mock.patch.object(entity_module, "ChildDeviceInfo", None):
@@ -183,7 +191,9 @@ async def test_existing_via_device_is_converted_to_a_child_device_in_place(hass,
     assert entity_ids_after[f"{entry.entry_id}_2_reachable"] == entity_ids_before[f"{entry.entry_id}_2_reachable"]
 
 
-async def test_falls_back_to_via_device_without_child_device_support(hass, strict_aioclient_mock) -> None:
+async def test_falls_back_to_via_device_without_child_device_support(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """No ChildDeviceInfo (HA Core < 2026.9, `hacs.json` keeps a 2024.7.0
     minimum): the extra machine is its own device linked to the main one."""
     with mock.patch.object(entity_module, "ChildDeviceInfo", None):
@@ -195,7 +205,9 @@ async def test_falls_back_to_via_device_without_child_device_support(hass, stric
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_group_devices_and_the_additional_machine_share_one_parent(hass, strict_aioclient_mock) -> None:
+async def test_group_devices_and_the_additional_machine_share_one_parent(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """#336 adds three more child devices next to the extra machine's. They all
     hang off the default-machine device and none of them overlaps another's
     identifiers, which the registry rejects with DeviceInfoError."""

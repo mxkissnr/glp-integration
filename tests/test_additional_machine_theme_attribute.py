@@ -5,8 +5,10 @@ already exposes `type`/`enabled`/`reachable`, so a card scoped to that
 specific machine can read its accent theme without cross-referencing the
 default machine's `machine_status` sensor's `machines` list attribute.
 """
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -35,7 +37,7 @@ MACHINES_TWO = [
 ]
 
 
-async def _setup_entry(hass, strict_aioclient_mock):
+async def _setup_entry(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url, status={"machines": MACHINES_TWO})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -45,7 +47,9 @@ async def _setup_entry(hass, strict_aioclient_mock):
     return entry, url
 
 
-async def test_additional_machine_status_sensor_exposes_its_theme(hass, strict_aioclient_mock) -> None:
+async def test_additional_machine_status_sensor_exposes_its_theme(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
 
     registry = er.async_get(hass)
@@ -62,7 +66,7 @@ async def test_additional_machine_status_sensor_exposes_its_theme(hass, strict_a
 
 
 async def test_default_machine_machine_status_sensor_still_forwards_full_machines_list(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     """Unchanged pre-existing behavior (#47/#48): the default machine's
     machine_status sensor forwards the whole machines[] array verbatim,

@@ -3,10 +3,11 @@ firmware version when a later /api/machine/firmware/version fetch fails or
 comes back without an "installed" coreVersion (the add-on 502s / drops that
 field whenever the machine is unreachable, which here is most of the time).
 """
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.gaggiuino_profiler.const import DOMAIN
 from custom_components.gaggiuino_profiler.coordinator import GlpDataCoordinator
 from tests.common import mock_all_coordinator_endpoints
 
@@ -21,9 +22,10 @@ _FW_OK = {
 }
 
 
-async def test_firmware_retained_when_endpoint_starts_failing(hass, aioclient_mock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
-    entry.add_to_hass(hass)
+async def test_firmware_retained_when_endpoint_starts_failing(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    mock_config_entry.add_to_hass(hass)
     coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
 
     mock_all_coordinator_endpoints(aioclient_mock, URL, firmware_version=_FW_OK)
@@ -42,9 +44,10 @@ async def test_firmware_retained_when_endpoint_starts_failing(hass, aioclient_mo
     assert data["firmware_release_url"] == _FW_OK["releaseUrl"]
 
 
-async def test_firmware_retained_when_installed_missing_from_payload(hass, aioclient_mock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
-    entry.add_to_hass(hass)
+async def test_firmware_retained_when_installed_missing_from_payload(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    mock_config_entry.add_to_hass(hass)
     coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
 
     mock_all_coordinator_endpoints(aioclient_mock, URL, firmware_version=_FW_OK)
@@ -61,9 +64,10 @@ async def test_firmware_retained_when_installed_missing_from_payload(hass, aiocl
     assert data["firmware_latest"] == "61bd042"
 
 
-async def test_firmware_stays_none_when_never_seen(hass, aioclient_mock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
-    entry.add_to_hass(hass)
+async def test_firmware_stays_none_when_never_seen(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    mock_config_entry.add_to_hass(hass)
     coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
 
     mock_all_coordinator_endpoints(aioclient_mock, URL, statuses={"firmware_version": 502})

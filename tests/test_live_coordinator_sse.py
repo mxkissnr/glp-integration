@@ -6,7 +6,9 @@ import asyncio
 
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.auth import GlpAuth
 from custom_components.gaggiuino_profiler.live_coordinator import GlpLiveCoordinator
@@ -14,13 +16,15 @@ from custom_components.gaggiuino_profiler.live_coordinator import GlpLiveCoordin
 URL = "http://glp.example.com"
 
 
-def _make_coordinator(hass) -> GlpLiveCoordinator:
+def _make_coordinator(hass: HomeAssistant) -> GlpLiveCoordinator:
     session = async_get_clientsession(hass)
     auth = GlpAuth(session, URL)
     return GlpLiveCoordinator(hass, session, URL, auth)
 
 
-async def test_sse_connect_once_pushes_live_snapshot_payload(hass, aioclient_mock) -> None:
+async def test_sse_connect_once_pushes_live_snapshot_payload(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     # Mirrors the app's actual wire format (routes/sse.js): a leading padding
     # comment line, an unrelated event type that must be ignored, then the
     # live-snapshot event this coordinator cares about.
@@ -39,7 +43,9 @@ async def test_sse_connect_once_pushes_live_snapshot_payload(hass, aioclient_moc
     assert coordinator._sse_healthy()
 
 
-async def test_sse_connect_once_ignores_non_live_snapshot_events(hass, aioclient_mock) -> None:
+async def test_sse_connect_once_ignores_non_live_snapshot_events(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     frame = b"event: sync-progress\ndata: {\"machineId\": 1}\n\n"
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "test-token"})
     aioclient_mock.get(f"{URL}/api/events", content=frame)
@@ -51,7 +57,9 @@ async def test_sse_connect_once_ignores_non_live_snapshot_events(hass, aioclient
     assert not coordinator._sse_healthy()
 
 
-async def test_sse_connect_once_skips_malformed_json(hass, aioclient_mock) -> None:
+async def test_sse_connect_once_skips_malformed_json(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     frame = b"event: live-snapshot\ndata: {not-json\n\n"
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "test-token"})
     aioclient_mock.get(f"{URL}/api/events", content=frame)
@@ -62,7 +70,9 @@ async def test_sse_connect_once_skips_malformed_json(hass, aioclient_mock) -> No
     assert coordinator.data is None
 
 
-async def test_sse_loop_reconnects_with_capped_exponential_backoff(hass, monkeypatch) -> None:
+async def test_sse_loop_reconnects_with_capped_exponential_backoff(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
     coordinator = _make_coordinator(hass)
     attempts = []
 
@@ -74,7 +84,7 @@ async def test_sse_loop_reconnects_with_capped_exponential_backoff(hass, monkeyp
 
     sleep_calls = []
 
-    async def fake_sleep(seconds):
+    async def fake_sleep(seconds: float):
         sleep_calls.append(seconds)
         if len(sleep_calls) >= 3:
             raise asyncio.CancelledError
@@ -88,7 +98,9 @@ async def test_sse_loop_reconnects_with_capped_exponential_backoff(hass, monkeyp
     assert sleep_calls == [1, 2, 4]  # doubles each failed attempt
 
 
-async def test_sse_loop_resets_backoff_after_clean_connect(hass, monkeypatch) -> None:
+async def test_sse_loop_resets_backoff_after_clean_connect(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
     coordinator = _make_coordinator(hass)
     connect_results = iter([
         aiohttp.ClientConnectionError("boom"),
@@ -105,7 +117,7 @@ async def test_sse_loop_resets_backoff_after_clean_connect(hass, monkeypatch) ->
 
     sleep_calls = []
 
-    async def fake_sleep(seconds):
+    async def fake_sleep(seconds: float):
         sleep_calls.append(seconds)
         if len(sleep_calls) >= 3:
             raise asyncio.CancelledError

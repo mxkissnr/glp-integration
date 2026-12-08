@@ -4,12 +4,16 @@ per-category GET instead of the up-to-30 s-old poll snapshot.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
 
@@ -41,11 +45,11 @@ ENTITY_IDS = (
 )
 
 
-def _dynamic_get(aioclient_mock, url: str, holder: dict) -> None:
+def _dynamic_get(aioclient_mock: AiohttpClientMocker, url: str, holder: dict) -> None:
     """Register a GET whose response is read from `holder["response"]` at
     request time -- lets a test change or break the endpoint after setup."""
 
-    async def _handler(method, request_url, data):
+    async def _handler(method: str, request_url: Any, data: Any):
         response = holder["response"]
         if isinstance(response, Exception):
             return AiohttpClientMockResponse(method, request_url, exc=response, status=500)
@@ -62,7 +66,7 @@ SETTINGS = {
 }
 
 
-def _register_coordinator_endpoints(aioclient_mock, boiler_holder: dict) -> None:
+def _register_coordinator_endpoints(aioclient_mock: AiohttpClientMocker, boiler_holder: dict) -> None:
     # The boiler category is answered from the holder so a test can change or
     # break it after setup. aioclient_mock matches the first registration, so
     # the dynamic one has to go in before the shared set's static default.
@@ -79,7 +83,7 @@ def _register_coordinator_endpoints(aioclient_mock, boiler_holder: dict) -> None
     )
 
 
-async def _setup_entry(hass, aioclient_mock, boiler_holder: dict | None = None):
+async def _setup_entry(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, boiler_holder: dict | None = None):
     _register_coordinator_endpoints(
         aioclient_mock, boiler_holder if boiler_holder is not None else {"response": BOILER_SETTINGS}
     )
@@ -90,11 +94,13 @@ async def _setup_entry(hass, aioclient_mock, boiler_holder: dict | None = None):
     return entry
 
 
-def _post_calls(aioclient_mock):
+def _post_calls(aioclient_mock: AiohttpClientMocker):
     return [c for c in aioclient_mock.mock_calls if c[0].lower() == "post"]
 
 
-async def test_entities_go_unavailable_after_coordinator_update_failure(hass, aioclient_mock) -> None:
+async def test_entities_go_unavailable_after_coordinator_update_failure(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup_entry(hass, aioclient_mock)
 
     for entity_id in ENTITY_IDS:
@@ -112,7 +118,9 @@ async def test_entities_go_unavailable_after_coordinator_update_failure(hass, ai
         assert state.state == "unavailable", entity_id
 
 
-async def test_number_write_uses_freshly_fetched_category(hass, aioclient_mock) -> None:
+async def test_number_write_uses_freshly_fetched_category(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """A sibling field changed on the machine's screen since the last poll
     must survive the read-modify-write."""
     boiler_holder = {"response": BOILER_SETTINGS}
@@ -137,7 +145,9 @@ async def test_number_write_uses_freshly_fetched_category(hass, aioclient_mock) 
     assert body["hpwr"] == 900
 
 
-async def test_number_write_fetch_failure_raises_and_does_not_post(hass, aioclient_mock) -> None:
+async def test_number_write_fetch_failure_raises_and_does_not_post(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     boiler_holder = {"response": BOILER_SETTINGS}
     await _setup_entry(hass, aioclient_mock, boiler_holder)
     boiler_holder["response"] = aiohttp.ClientConnectionError("machine off")
@@ -154,7 +164,7 @@ async def test_number_write_fetch_failure_raises_and_does_not_post(hass, aioclie
     assert _post_calls(aioclient_mock) == []
 
 
-async def test_integer_number_field_is_sent_as_int(hass, aioclient_mock) -> None:
+async def test_integer_number_field_is_sent_as_int(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     await _setup_entry(hass, aioclient_mock)
     aioclient_mock.post(f"{URL}/api/machine/settings/display", json={"success": True})
 

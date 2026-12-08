@@ -18,13 +18,16 @@ import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.auth import GlpAuth
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -85,7 +88,7 @@ def test_every_raise_uses_a_translation_key() -> None:
     assert used == set(exceptions)
 
 
-async def _setup_entry(hass, aioclient_mock):
+async def _setup_entry(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker):
     mock_all_coordinator_endpoints(aioclient_mock, URL)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -95,7 +98,7 @@ async def _setup_entry(hass, aioclient_mock):
 
 
 async def test_invalid_maintenance_task_raises_a_translated_validation_error(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
 
@@ -109,7 +112,9 @@ async def test_invalid_maintenance_task_raises_a_translated_validation_error(
     assert err.translation_placeholders == {"task": "../evil"}
 
 
-async def test_rejected_ready_by_time_carries_the_reason(hass, strict_aioclient_mock) -> None:
+async def test_rejected_ready_by_time_carries_the_reason(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(
         f"{URL}/api/preheat/ready-by",
@@ -131,7 +136,7 @@ async def test_rejected_ready_by_time_carries_the_reason(hass, strict_aioclient_
 
 
 async def test_rejected_ready_by_time_without_a_reason_uses_the_generic_text(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{URL}/api/preheat/ready-by", status=400, json={})
@@ -145,12 +150,14 @@ async def test_rejected_ready_by_time_without_a_reason_uses_the_generic_text(
     assert exc_info.value.translation_key == "ready_by_rejected_no_reason"
 
 
-def _make_coordinator(hass) -> GlpSettingsCoordinator:
+def _make_coordinator(hass: HomeAssistant) -> GlpSettingsCoordinator:
     session = async_get_clientsession(hass)
     return GlpSettingsCoordinator(hass, session, URL, GlpAuth(session, URL))
 
 
-async def test_unavailable_settings_category_raises_a_translated_error(hass, aioclient_mock) -> None:
+async def test_unavailable_settings_category_raises_a_translated_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
     aioclient_mock.get(f"{URL}/api/machine/settings?category=boiler", status=502)
 
@@ -162,7 +169,8 @@ async def test_unavailable_settings_category_raises_a_translated_error(hass, aio
     assert err.translation_placeholders == {"category": "boiler"}
 
 
-async def test_unreachable_settings_category_raises_a_translated_error(hass, aioclient_mock) -> None:
+@pytest.mark.usefixtures("aioclient_mock")
+async def test_unreachable_settings_category_raises_a_translated_error(hass: HomeAssistant) -> None:
     coordinator = _make_coordinator(hass)
 
     with mock.patch.object(
@@ -186,7 +194,10 @@ ACTION_REQUESTS = (
 
 @pytest.mark.parametrize(("service", "data"), [(service, data) for service, data, _, _ in ACTION_REQUESTS])
 async def test_actions_raise_a_translated_error_without_a_loaded_entry(
-    hass, strict_aioclient_mock, service, data
+    hass: HomeAssistant,
+    strict_aioclient_mock: AiohttpClientMocker,
+    service: str,
+    data: dict[str, Any],
 ) -> None:
     entry = await _setup_entry(hass, strict_aioclient_mock)
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -200,7 +211,12 @@ async def test_actions_raise_a_translated_error_without_a_loaded_entry(
 
 @pytest.mark.parametrize(("service", "data", "method", "path"), ACTION_REQUESTS)
 async def test_actions_raise_app_unreachable_when_the_app_cannot_be_reached(
-    hass, strict_aioclient_mock, service, data, method, path
+    hass: HomeAssistant,
+    strict_aioclient_mock: AiohttpClientMocker,
+    service: str,
+    data: dict[str, Any],
+    method: str,
+    path: str,
 ) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     getattr(strict_aioclient_mock, method)(
@@ -219,7 +235,12 @@ async def test_actions_raise_app_unreachable_when_the_app_cannot_be_reached(
 
 @pytest.mark.parametrize(("service", "data", "method", "path"), ACTION_REQUESTS)
 async def test_actions_raise_app_request_rejected_with_the_http_status(
-    hass, strict_aioclient_mock, service, data, method, path
+    hass: HomeAssistant,
+    strict_aioclient_mock: AiohttpClientMocker,
+    service: str,
+    data: dict[str, Any],
+    method: str,
+    path: str,
 ) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     getattr(strict_aioclient_mock, method)(f"{URL}{path}", status=500)
@@ -236,7 +257,7 @@ async def test_actions_raise_app_request_rejected_with_the_http_status(
 
 
 async def test_backup_raises_backup_write_failed_when_the_folder_cannot_be_written(
-    hass, strict_aioclient_mock, tmp_path
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, tmp_path: Path
 ) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.get(f"{URL}/api/backup", json={"glp_backup": True, "shots": []})
@@ -263,7 +284,7 @@ async def test_backup_raises_backup_write_failed_when_the_folder_cannot_be_writt
 
 
 async def test_backup_raises_backup_invalid_for_a_body_that_is_not_a_backup(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.get(f"{URL}/api/backup", text="not json")

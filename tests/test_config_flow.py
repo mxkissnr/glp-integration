@@ -4,13 +4,15 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN, SCAN_INTERVAL_SECONDS
 from tests.common import mock_all_coordinator_endpoints
 
 
-async def test_invalid_scheme_rejected(hass, aioclient_mock) -> None:
+async def test_invalid_scheme_rejected(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """A URL without an http(s) scheme is rejected before any network call."""
     aioclient_mock.get("http://localhost:8099/api/status", status=500)
     result = await hass.config_entries.flow.async_init(
@@ -25,7 +27,7 @@ async def test_invalid_scheme_rejected(hass, aioclient_mock) -> None:
     assert result2["errors"] == {"url": "invalid_url"}
 
 
-async def test_missing_scheme_rejected(hass, aioclient_mock) -> None:
+async def test_missing_scheme_rejected(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get("http://localhost:8099/api/status", status=500)
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}, data=None
@@ -38,7 +40,7 @@ async def test_missing_scheme_rejected(hass, aioclient_mock) -> None:
 
 
 async def test_valid_url_but_unreachable_reports_cannot_connect(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """A well-formed URL that doesn't respond is a cannot_connect error, not
     silently accepted."""
@@ -55,7 +57,9 @@ async def test_valid_url_but_unreachable_reports_cannot_connect(
     assert result2["errors"] == {"url": "cannot_connect"}
 
 
-async def test_valid_reachable_url_creates_entry(hass, aioclient_mock) -> None:
+async def test_valid_reachable_url_creates_entry(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://localhost:8099/api/status", status=500)
     aioclient_mock.get("http://glp.example.com/api/status", json={"ok": True})
     # Creating the entry runs its setup, which polls every coordinator.
@@ -71,7 +75,9 @@ async def test_valid_reachable_url_creates_entry(hass, aioclient_mock) -> None:
     assert result2["data"]["url"] == "http://glp.example.com"
 
 
-async def test_trailing_slash_is_stripped(hass, aioclient_mock) -> None:
+async def test_trailing_slash_is_stripped(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://localhost:8099/api/status", status=500)
     aioclient_mock.get("http://glp.example.com/api/status", json={"ok": True})
     mock_all_coordinator_endpoints(aioclient_mock, "http://glp.example.com")
@@ -86,7 +92,9 @@ async def test_trailing_slash_is_stripped(hass, aioclient_mock) -> None:
     assert result2["data"]["url"] == "http://glp.example.com"
 
 
-async def test_auto_discovery_already_configured_aborts(hass, aioclient_mock) -> None:
+async def test_auto_discovery_already_configured_aborts(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """An already configured auto-discovered URL aborts instead of showing the
     manual form (regression: AbortFlow was swallowed by the probe's except)."""
     url = "http://localhost:8099"
@@ -101,8 +109,10 @@ async def test_auto_discovery_already_configured_aborts(hass, aioclient_mock) ->
     assert result["reason"] == "already_configured"
 
 
-async def test_options_flow_rejects_unreachable_new_url(hass, aioclient_mock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": "http://glp.example.com"})
+async def test_options_flow_rejects_unreachable_new_url(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    entry = mock_config_entry
     entry.add_to_hass(hass)
     aioclient_mock.get("http://new.example.com/api/status", status=500)
 
@@ -117,8 +127,10 @@ async def test_options_flow_rejects_unreachable_new_url(hass, aioclient_mock) ->
     assert result2["errors"] == {"url": "cannot_connect"}
 
 
-async def test_options_flow_saves_reachable_new_url(hass, aioclient_mock) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": "http://glp.example.com"})
+async def test_options_flow_saves_reachable_new_url(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    entry = mock_config_entry
     entry.add_to_hass(hass)
     aioclient_mock.get("http://new.example.com/api/status", json={"ok": True})
 
@@ -131,9 +143,11 @@ async def test_options_flow_saves_reachable_new_url(hass, aioclient_mock) -> Non
     assert result2["data"]["url"] == "http://new.example.com"
 
 
-async def test_options_flow_offers_only_the_url(hass) -> None:
+async def test_options_flow_offers_only_the_url(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
     """#433: Home Assistant integrations must not make the polling interval configurable."""
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": "http://glp.example.com"})
+    entry = mock_config_entry
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -142,7 +156,7 @@ async def test_options_flow_offers_only_the_url(hass) -> None:
     assert [str(key) for key in result["data_schema"].schema] == ["url"]
 
 
-async def test_options_save_drops_a_stored_scan_interval(hass) -> None:
+async def test_options_save_drops_a_stored_scan_interval(hass: HomeAssistant) -> None:
     url = "http://glp.example.com"
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url}, options={"url": url, "scan_interval": 15})
     entry.add_to_hass(hass)
@@ -154,7 +168,9 @@ async def test_options_save_drops_a_stored_scan_interval(hass) -> None:
     assert entry.options == {"url": url}
 
 
-async def test_stored_scan_interval_is_ignored_on_setup(hass, strict_aioclient_mock) -> None:
+async def test_stored_scan_interval_is_ignored_on_setup(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """An entry saved by an older version with a custom interval still sets up, at the fixed default."""
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url)
