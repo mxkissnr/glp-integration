@@ -6,12 +6,12 @@ Home Assistant's `exception-translations` quality-scale rule wants every
 `translations/<lang>.json`, and no positional message, so the frontend shows
 the text in the user's language.
 
+Since #433 the coordinators' `UpdateFailed` follows the same rule; the scan includes it.
+
 `str(err)` is built lazily from the cached English translations, so it only
 yields the filled-in text once an entry of the integration is set up. The
 tests below therefore assert on `translation_key` / `translation_placeholders`
 and only compare the rendered text where the entry is set up.
-
-Since #433 the coordinators' `UpdateFailed` follows the same rule; the scan includes it.
 """
 import ast
 import json
