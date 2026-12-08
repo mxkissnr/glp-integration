@@ -315,10 +315,13 @@
       "message": "La aplicación GLP ha rechazado la hora a la que la máquina debe estar lista. Comprueba que hay un interruptor de precalentamiento configurado en la aplicación."
     },
     "settings_unreachable": {
-      "message": "No se pudieron leer los ajustes de la máquina ({category}): {error}"
+      "message": "No se puede acceder a la aplicación GLP para leer los ajustes de la máquina ({category}). Comprueba que está en marcha y que Home Assistant puede acceder a ella."
     },
-    "settings_unavailable": {
-      "message": "Los ajustes de la máquina ({category}) no están disponibles. ¿Está la máquina encendida y accesible?"
+    "settings_rejected": {
+      "message": "La aplicación GLP no ha podido leer los ajustes de la máquina ({category}): estado HTTP {status}. ¿Está la máquina encendida y accesible?"
+    },
+    "settings_invalid": {
+      "message": "La aplicación GLP ha devuelto ajustes de la máquina no válidos ({category})."
     },
     "no_loaded_entry": {
       "message": "No hay ninguna entrada de Gaggiuino Local Profiler cargada. Comprueba que la integración está configurada y activada."

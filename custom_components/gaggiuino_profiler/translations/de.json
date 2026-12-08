@@ -315,10 +315,13 @@
       "message": "Die GLP-App hat die Bereit-um-Zeit abgelehnt. Prüfe, ob in der App ein Schalter zum Vorheizen eingerichtet ist."
     },
     "settings_unreachable": {
-      "message": "Die Maschineneinstellungen ({category}) konnten nicht gelesen werden: {error}"
+      "message": "Die GLP-App ist nicht erreichbar, die Maschineneinstellungen ({category}) konnten nicht gelesen werden. Prüfe, ob sie läuft und von Home Assistant aus erreichbar ist."
     },
-    "settings_unavailable": {
-      "message": "Die Maschineneinstellungen ({category}) sind nicht verfügbar. Ist die Maschine eingeschaltet und erreichbar?"
+    "settings_rejected": {
+      "message": "Die GLP-App konnte die Maschineneinstellungen ({category}) nicht lesen: HTTP-Status {status}. Ist die Maschine eingeschaltet und erreichbar?"
+    },
+    "settings_invalid": {
+      "message": "Die GLP-App hat ungültige Maschineneinstellungen ({category}) geliefert."
     },
     "no_loaded_entry": {
       "message": "Es ist kein Eintrag von Gaggiuino Local Profiler geladen. Prüfe, ob die Integration eingerichtet und aktiviert ist."

@@ -315,10 +315,13 @@
       "message": "De GLP-app heeft het tijdstip waarop de machine klaar moet zijn geweigerd. Controleer of er in de app een voorverwarmschakelaar is ingesteld."
     },
     "settings_unreachable": {
-      "message": "De machine-instellingen ({category}) konden niet worden gelezen: {error}"
+      "message": "De GLP-app is niet bereikbaar om de machine-instellingen ({category}) te lezen. Controleer of de app draait en bereikbaar is vanuit Home Assistant."
     },
-    "settings_unavailable": {
-      "message": "De machine-instellingen ({category}) zijn niet beschikbaar. Staat de machine aan en is ze bereikbaar?"
+    "settings_rejected": {
+      "message": "De GLP-app kon de machine-instellingen ({category}) niet lezen: HTTP-status {status}. Staat de machine aan en is ze bereikbaar?"
+    },
+    "settings_invalid": {
+      "message": "De GLP-app heeft ongeldige machine-instellingen ({category}) teruggegeven."
     },
     "no_loaded_entry": {
       "message": "Er is geen Gaggiuino Local Profiler-item geladen. Controleer of de integratie is ingesteld en ingeschakeld."
