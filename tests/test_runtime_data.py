@@ -15,8 +15,10 @@ import importlib
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler import GlpRuntimeData
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -46,7 +48,13 @@ SETTINGS_PAYLOAD = {
 }
 
 
-async def _setup_entry(hass, aioclient_mock, *, statuses=None, enable: tuple[str, ...] = ()):
+async def _setup_entry(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    *,
+    statuses: dict[str, int] | None = None,
+    enable: tuple[str, ...] = (),
+):
     mock_all_coordinator_endpoints(
         aioclient_mock,
         URL,
@@ -72,7 +80,9 @@ async def _setup_entry(hass, aioclient_mock, *, statuses=None, enable: tuple[str
     return entry
 
 
-async def test_runtime_data_holds_every_coordinator(hass, strict_aioclient_mock) -> None:
+async def test_runtime_data_holds_every_coordinator(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup_entry(hass, strict_aioclient_mock)
 
     runtime_data = entry.runtime_data
@@ -88,7 +98,9 @@ async def test_runtime_data_holds_every_coordinator(hass, strict_aioclient_mock)
     assert entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_no_per_entry_hass_data_mirror(hass, strict_aioclient_mock) -> None:
+async def test_no_per_entry_hass_data_mirror(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Setup no longer publishes the coordinators under `hass.data[DOMAIN]`."""
     entry = await _setup_entry(hass, strict_aioclient_mock)
 
@@ -100,10 +112,12 @@ async def test_no_per_entry_hass_data_mirror(hass, strict_aioclient_mock) -> Non
     assert entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_main_coordinator_failure_leaves_entry_in_setup_retry(hass, strict_aioclient_mock) -> None:
+async def test_main_coordinator_failure_leaves_entry_in_setup_retry(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
     """ConfigEntryNotReady from the main coordinator -> HA retries setup."""
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, statuses={"status": 500})
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
+    entry = mock_config_entry
     entry.add_to_hass(hass)
 
     assert not await hass.config_entries.async_setup(entry.entry_id)
@@ -111,7 +125,9 @@ async def test_main_coordinator_failure_leaves_entry_in_setup_retry(hass, strict
     assert entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_machine_coordinator_failure_does_not_block_setup(hass, strict_aioclient_mock) -> None:
+async def test_machine_coordinator_failure_does_not_block_setup(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """The machine coordinator is best-effort: its UpdateFailed is swallowed."""
     entry = await _setup_entry(hass, strict_aioclient_mock, statuses={"machine_status": 500})
 
@@ -123,7 +139,9 @@ async def test_machine_coordinator_failure_does_not_block_setup(hass, strict_aio
     await hass.async_block_till_done()
 
 
-async def test_maintenance_done_service_uses_runtime_data_coordinator(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_done_service_uses_runtime_data_coordinator(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(f"{URL}/api/maintenance/descaling/done", json={"ok": True})
 
@@ -139,14 +157,16 @@ async def test_maintenance_done_service_uses_runtime_data_coordinator(hass, stri
 
 
 @pytest.mark.parametrize("platform", WRITABLE_PLATFORMS)
-def test_writable_platform_serializes_updates(platform) -> None:
+def test_writable_platform_serializes_updates(platform: str) -> None:
     """Those entities call the app, so HA must not run their updates in parallel."""
     module = importlib.import_module(f"custom_components.gaggiuino_profiler.{platform}")
     assert module.PARALLEL_UPDATES == 1
 
 
 @pytest.mark.parametrize("platform", WRITABLE_PLATFORMS)
-async def test_writable_platform_entities_are_set_up(hass, strict_aioclient_mock, platform) -> None:
+async def test_writable_platform_entities_are_set_up(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, platform: str
+) -> None:
     """Every writable platform reads `entry.runtime_data` and adds its entities.
 
     The six numbers that start disabled (#341) are pre-registered so this covers
