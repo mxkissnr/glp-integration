@@ -47,7 +47,8 @@ def _parse_ts(value: object) -> datetime | None:
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=UTC)
         return dt
-    except Exception:
+    except (OverflowError, OSError, ValueError):
+        # fromtimestamp: NaN or out of range for the platform; fromisoformat: not an ISO date.
         return None
 
 
@@ -163,7 +164,7 @@ class GlpDataCoordinator(DataUpdateCoordinator):
                     return await r.json() if r.status < 400 else default
                 r.raise_for_status()
                 return await r.json()
-        except Exception as err:
+        except GLP_READ_ERRORS as err:
             _LOGGER.debug("Optional fetch of %s failed: %s", path, err)
             self.auth.reject_if_unauthorized(err)
             return default

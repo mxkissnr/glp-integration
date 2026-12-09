@@ -315,13 +315,13 @@
       "message": "The GLP app rejected the ready-by time. Check that a preheat switch is set up in the app."
     },
     "settings_unreachable": {
-      "message": "Could not read the machine settings ({category}): {error}"
+      "message": "Could not reach the GLP app to read the machine settings ({category}). Check that it is running and reachable from Home Assistant."
     },
-    "settings_unavailable": {
-      "message": "The machine settings ({category}) are not available. Is the machine switched on and reachable?"
+    "settings_rejected": {
+      "message": "The GLP app could not read the machine settings ({category}): HTTP status {status}. Is the machine switched on and reachable?"
     },
-    "request_failed": {
-      "message": "The request to the GLP app failed: {error}"
+    "settings_invalid": {
+      "message": "The GLP app returned invalid machine settings ({category})."
     },
     "no_loaded_entry": {
       "message": "No Gaggiuino Local Profiler entry is loaded. Check that the integration is set up and enabled."

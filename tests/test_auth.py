@@ -142,8 +142,8 @@ async def test_post_gives_up_after_second_401() -> None:
     with pytest.raises(HomeAssistantError) as exc_info:
         await auth.post("/api/machine/tare", json={})
 
-    assert exc_info.value.translation_key == "request_failed"
-    assert "401" in exc_info.value.translation_placeholders["error"]
+    assert exc_info.value.translation_key == "app_request_rejected"
+    assert exc_info.value.translation_placeholders == {"status": "401"}
     assert len(session.posts) == 2
 
 
@@ -165,18 +165,39 @@ async def test_reject_if_unauthorized_drops_the_token_only_on_401() -> None:
     assert session.token_calls == 2
 
 
-async def test_post_wraps_aiohttp_errors(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [aiohttp.ClientConnectionError("connection lost"), TimeoutError("timed out")],
+)
+async def test_post_wraps_aiohttp_errors(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, error: Exception
+) -> None:
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
-    aioclient_mock.post(
-        f"{URL}/api/machine/tare", exc=aiohttp.ClientConnectionError("connection lost")
-    )
+    aioclient_mock.post(f"{URL}/api/machine/tare", exc=error)
     auth = GlpAuth(async_get_clientsession(hass), URL)
 
     with pytest.raises(HomeAssistantError) as exc_info:
         await auth.post("/api/machine/tare", json={})
 
-    assert exc_info.value.translation_key == "request_failed"
-    assert "connection lost" in exc_info.value.translation_placeholders["error"]
+    assert exc_info.value.translation_key == "app_unreachable"
+    assert not exc_info.value.translation_placeholders
+    assert exc_info.value.__cause__ is error
+    assert "connection lost" not in str(exc_info.value)
+
+
+async def test_post_reports_the_rejecting_http_status(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    aioclient_mock.post(f"{URL}/api/machine/tare", status=502)
+    auth = GlpAuth(async_get_clientsession(hass), URL)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await auth.post("/api/machine/tare", json={})
+
+    assert exc_info.value.translation_key == "app_request_rejected"
+    assert exc_info.value.translation_placeholders == {"status": "502"}
+    assert isinstance(exc_info.value.__cause__, aiohttp.ClientResponseError)
 
 
 async def test_data_coordinator_401_on_shots_invalidates_cached_token(

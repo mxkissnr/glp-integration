@@ -155,7 +155,31 @@ def _make_coordinator(hass: HomeAssistant) -> GlpSettingsCoordinator:
     return GlpSettingsCoordinator(hass, session, URL, GlpAuth(session, URL))
 
 
+@pytest.mark.parametrize(
+    "response",
+    [{"status": 502}, {"exc": aiohttp.ClientConnectionError("boom")}, {"text": "not json"}],
+    ids=["rejected", "unreachable", "invalid"],
+)
 async def test_unavailable_settings_category_raises_a_translated_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    """The former catch-all `settings_unavailable` key is gone (#435): every
+    failure of a settings read raises one of the three specific keys."""
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    aioclient_mock.get(f"{URL}/api/machine/settings?category=boiler", **response)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _make_coordinator(hass).async_fetch_category("boiler")
+
+    assert exc_info.value.translation_key in {
+        "settings_rejected",
+        "settings_unreachable",
+        "settings_invalid",
+    }
+    assert "settings_unavailable" not in _english_exceptions()
+
+
+async def test_rejected_settings_category_raises_a_translated_error(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
@@ -165,23 +189,69 @@ async def test_unavailable_settings_category_raises_a_translated_error(
         await _make_coordinator(hass).async_fetch_category("boiler")
 
     err = exc_info.value
-    assert err.translation_key == "settings_unavailable"
-    assert err.translation_placeholders == {"category": "boiler"}
+    assert err.translation_key == "settings_rejected"
+    assert err.translation_placeholders == {"category": "boiler", "status": "502"}
 
 
-@pytest.mark.usefixtures("aioclient_mock")
-async def test_unreachable_settings_category_raises_a_translated_error(hass: HomeAssistant) -> None:
-    coordinator = _make_coordinator(hass)
+@pytest.mark.parametrize(
+    "error",
+    [aiohttp.ClientConnectionError("boom"), TimeoutError()],
+    ids=["connection-error", "timeout"],
+)
+async def test_unreachable_settings_category_raises_a_translated_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, error: Exception
+) -> None:
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    aioclient_mock.get(f"{URL}/api/machine/settings?category=boiler", exc=error)
 
-    with mock.patch.object(
-        coordinator.auth, "headers", mock.AsyncMock(side_effect=aiohttp.ClientError("boom"))
-    ):
-        with pytest.raises(HomeAssistantError) as exc_info:
-            await coordinator.async_fetch_category("boiler")
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _make_coordinator(hass).async_fetch_category("boiler")
 
     err = exc_info.value
     assert err.translation_key == "settings_unreachable"
-    assert err.translation_placeholders == {"category": "boiler", "error": "boom"}
+    assert err.translation_placeholders == {"category": "boiler"}
+    assert err.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{"text": "not json"}, {"json": ["boiler"]}],
+    ids=["not-json", "not-an-object"],
+)
+async def test_invalid_settings_category_raises_a_translated_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    aioclient_mock.get(f"{URL}/api/machine/settings?category=boiler", **response)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _make_coordinator(hass).async_fetch_category("boiler")
+
+    err = exc_info.value
+    assert err.translation_key == "settings_invalid"
+    assert err.translation_placeholders == {"category": "boiler"}
+
+
+async def test_settings_category_401_drops_the_cached_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    aioclient_mock.get(f"{URL}/api/machine/settings?category=boiler", status=401)
+    coordinator = _make_coordinator(hass)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await coordinator.async_fetch_category("boiler")
+
+    err = exc_info.value
+    assert err.translation_key == "settings_rejected"
+    assert err.translation_placeholders == {"category": "boiler", "status": "401"}
+
+    # The cached token was dropped, so the next read fetches a new one.
+    await coordinator.auth.headers()
+    token_calls = [
+        call for call in aioclient_mock.mock_calls if str(call[1]).endswith("/api/token")
+    ]
+    assert len(token_calls) == 2
 
 
 # (action, data, HTTP method, path) of the three domain-wide actions (#433).

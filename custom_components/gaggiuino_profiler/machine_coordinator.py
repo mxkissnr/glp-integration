@@ -89,13 +89,14 @@ class GlpMachineCoordinator(DataUpdateCoordinator):
             ) as r:
                 r.raise_for_status()
                 live = await r.json()
-                sys_state = (live or {}).get("sysState") or {}
-                if sys_state:
-                    data["operationMode"] = sys_state.get("operationMode")
-                    data["coreVersion"] = sys_state.get("coreVersion")
-                    data["timeAlive"] = sys_state.get("timeAlive")
-        except Exception as err:
+        except GLP_READ_ERRORS as err:
             if not self.auth.reject_if_unauthorized(err):
                 _LOGGER.debug("GLP machine live status unreachable: %s", err)
+            return data
+        sys_state = live.get("sysState") if isinstance(live, dict) else None
+        if isinstance(sys_state, dict) and sys_state:
+            data["operationMode"] = sys_state.get("operationMode")
+            data["coreVersion"] = sys_state.get("coreVersion")
+            data["timeAlive"] = sys_state.get("timeAlive")
 
         return data

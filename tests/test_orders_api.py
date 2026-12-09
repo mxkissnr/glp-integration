@@ -8,6 +8,7 @@ placing an order via POST on the root.
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import aiohttp
 import pytest
 
 from custom_components.gaggiuino_profiler.orders_api import (
@@ -219,6 +220,48 @@ async def test_orders_root_get_appends_query_string_exactly_once(monkeypatch: py
 
     assert response.status == 200
     assert session.requests == [("GET", "http://glp-addon.local:8080/api/orders?status=pending")]
+
+
+class _RaisingSession(_FakeSession):
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self._error = error
+
+    def request(self, method: str, url: str, **kwargs):
+        raise self._error
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [aiohttp.ClientConnectionError(), TimeoutError()])
+async def test_proxy_returns_503_when_the_app_cannot_be_reached(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """A request error or a timeout to the app is the only 503 case."""
+    coordinator = MagicMock()
+    coordinator._url = "http://glp-addon.local:8080"
+    coordinator.auth.headers = AsyncMock(return_value={})
+
+    hass = MagicMock()
+    monkeypatch.setattr(
+        "custom_components.gaggiuino_profiler._first_loaded_runtime_data",
+        lambda _hass: SimpleNamespace(data=coordinator),
+    )
+
+    session = _RaisingSession(error)
+    monkeypatch.setattr(
+        "custom_components.gaggiuino_profiler.orders_api.async_get_clientsession",
+        lambda _hass: session,
+    )
+
+    request = MagicMock()
+    request.app = {"hass": hass}
+    request.query_string = ""
+    request.get.return_value = _FakeUser(is_admin=True)
+
+    response = await GlpOrdersView().get(request)
+
+    assert response.status == 503
+    assert response.text == "GLP add-on unreachable"
 
 
 @pytest.mark.asyncio

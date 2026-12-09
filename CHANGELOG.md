@@ -5,6 +5,7 @@
 **Changed**
 - The poll interval is no longer an option: the integration now always reads the GLP app every 60 seconds, as Home Assistant requires for integrations. An interval you set before is ignored and removed the next time you save the options.
 - Only administrators can run the backup action now, because it writes a full GLP export into your Home Assistant configuration folder.
+- When a machine control (switch, number, light, select, button or firmware update) cannot reach the GLP app, the app rejects the change, or the machine settings cannot be read, the error now says which of these happened in your Home Assistant language instead of showing a technical error text.
 
 **Fixed**
 - The backup, maintenance and ready-by actions now show a clear error in your Home Assistant language when the GLP app is not set up, cannot be reached or rejects the request, instead of failing silently or with a technical message.

@@ -88,8 +88,11 @@ class GlpLiveCoordinator(DataUpdateCoordinator):
                 await self._sse_connect_once()
             except asyncio.CancelledError:
                 raise
-            except Exception as err:
+            except (aiohttp.ClientError, TimeoutError) as err:
                 _LOGGER.debug("GLP live SSE stream error, retrying in %ss: %s", backoff, err)
+            except Exception:
+                # Broad on purpose: the stream lives as long as the entry and must survive a bug in a frame or listener.
+                _LOGGER.exception("GLP live SSE stream failed unexpectedly, retrying in %ss", backoff)
             else:
                 backoff = _SSE_RECONNECT_MIN_SECONDS
             await self._sleep(backoff)

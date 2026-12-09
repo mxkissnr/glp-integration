@@ -19,7 +19,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from .auth import GlpAuth
+from .auth import GlpAuth, request_error
 from .const import DOMAIN
 from .coordinator import CONF_INSTALL_ID, GlpDataCoordinator
 from .live_coordinator import GlpLiveCoordinator
@@ -107,17 +107,6 @@ def _loaded_coordinator(hass: HomeAssistant) -> GlpDataCoordinator:
     return runtime_data.data
 
 
-def _request_error(err: aiohttp.ClientError | TimeoutError) -> HomeAssistantError:
-    """Translated error for a failed GLP request of an action, without the raw error text (#433)."""
-    if isinstance(err, aiohttp.ClientResponseError):
-        return HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="app_request_rejected",
-            translation_placeholders={"status": str(err.status)},
-        )
-    return HomeAssistantError(translation_domain=DOMAIN, translation_key="app_unreachable")
-
-
 async def _async_register_frontend(hass: HomeAssistant) -> None:
     """Register the HTTP proxy views and the bundled Lovelace cards, once.
 
@@ -180,7 +169,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                 ) as r:
                     r.raise_for_status()
             except (aiohttp.ClientError, TimeoutError) as err:
-                raise _request_error(err) from err
+                raise request_error(err) from err
             await coord.async_request_refresh()
 
         hass.services.async_register(
@@ -239,7 +228,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                         raise
             # Request errors first: TimeoutError and aiohttp.ClientOSError are OSErrors too.
             except (aiohttp.ClientError, TimeoutError) as err:
-                raise _request_error(err) from err
+                raise request_error(err) from err
             except OSError as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN, translation_key="backup_write_failed"
@@ -295,7 +284,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                         )
                     r.raise_for_status()
             except (aiohttp.ClientError, TimeoutError) as err:
-                raise _request_error(err) from err
+                raise request_error(err) from err
             await coord.async_request_refresh()
 
         hass.services.async_register(

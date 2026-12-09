@@ -315,13 +315,13 @@
       "message": "L'app GLP ha rifiutato l'orario in cui la macchina deve essere pronta. Controlla che nell'app sia configurato un interruttore di preriscaldamento."
     },
     "settings_unreachable": {
-      "message": "Impossibile leggere le impostazioni della macchina ({category}): {error}"
+      "message": "Impossibile raggiungere l'app GLP per leggere le impostazioni della macchina ({category}). Verifica che sia in esecuzione e raggiungibile da Home Assistant."
     },
-    "settings_unavailable": {
-      "message": "Le impostazioni della macchina ({category}) non sono disponibili. La macchina è accesa e raggiungibile?"
+    "settings_rejected": {
+      "message": "L'app GLP non è riuscita a leggere le impostazioni della macchina ({category}): stato HTTP {status}. La macchina è accesa e raggiungibile?"
     },
-    "request_failed": {
-      "message": "La richiesta all'app GLP non è riuscita: {error}"
+    "settings_invalid": {
+      "message": "L'app GLP ha restituito impostazioni della macchina non valide ({category})."
     },
     "no_loaded_entry": {
       "message": "Nessuna voce di Gaggiuino Local Profiler è caricata. Verifica che l'integrazione sia configurata e attivata."

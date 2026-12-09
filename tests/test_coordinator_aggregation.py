@@ -5,13 +5,18 @@ aggregation itself: recent-shot downsampling, ratio/yield computation, and
 graceful defaulting when a secondary endpoint (maintenance/preheat/
 profiles/menu/version) fails while /api/status and /shots.json succeed.
 """
+from datetime import UTC, datetime
+from typing import Any
+
+import aiohttp
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
-from custom_components.gaggiuino_profiler.coordinator import GlpDataCoordinator, _ds
+from custom_components.gaggiuino_profiler.coordinator import GlpDataCoordinator, _ds, _parse_ts
 from tests.common import mock_all_coordinator_endpoints
 
 URL = "http://glp.example.com"
@@ -106,6 +111,43 @@ async def test_empty_shots_list_yields_no_last_shot_fields(
     assert data["last_shot_weight"] is None
     assert data["last_shot_ratio"] is None
     assert data["recent_shots"] == []
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (1_700_000_000, datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)),
+        (1_700_000_000_000, datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)),
+        ("2026-12-08T10:00:00Z", datetime(2026, 12, 8, 10, 0, tzinfo=UTC)),
+        ("2026-12-08T10:00:00", datetime(2026, 12, 8, 10, 0, tzinfo=UTC)),
+    ],
+)
+def test_parse_ts_reads_seconds_milliseconds_and_iso(value: object, expected: datetime) -> None:
+    assert _parse_ts(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, "not a date", "", float("nan"), float("inf"), -1e20, 1e20, {"a": 1}],
+)
+def test_parse_ts_returns_none_for_unreadable_values(value: object) -> None:
+    assert _parse_ts(value) is None
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{"text": "not json"}, {"exc": TimeoutError()}, {"exc": aiohttp.ClientConnectionError()}],
+    ids=["invalid", "timeout", "unreachable"],
+)
+async def test_optional_endpoint_read_error_defaults_gracefully(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=[_shot()], skip=("maintenance",))
+    # maintenance is skipped above, so its failing body must be registered here.
+    strict_aioclient_mock.get(f"{URL}/api/maintenance", **response)
+    data = await _refresh(hass)
+    assert data["maint_descaling"] == {}
+    assert data["grinder_maintenance_status"] is None
 
 
 async def test_maintenance_endpoint_failure_defaults_gracefully(

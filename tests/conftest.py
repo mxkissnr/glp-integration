@@ -19,10 +19,11 @@ def _fail_on_unmatched_requests(request: pytest.FixtureRequest):
     """Fail the test if it reaches an endpoint it did not mock.
 
     Runs for every test that takes aioclient_mock, directly or through
-    strict_aioclient_mock. The coordinators catch every exception, so an
-    unmocked URL only shows up as a coordinator quietly falling back to its
-    default: this fixture records those swallowed aioclient_mock assertions
-    and fails at teardown, naming the method and URL of each one.
+    strict_aioclient_mock. An unmocked URL raises inside whatever code called
+    it, so the failure surfaces as an unrelated-looking setup or refresh error
+    unless the request itself is named: this fixture records those
+    aioclient_mock assertions and fails at teardown with the method and URL of
+    each one.
 
     Autouse, so a new test file cannot silently lose the guard by forgetting
     the fixture argument. Tests that do not use aioclient_mock at all are left
