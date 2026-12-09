@@ -158,7 +158,7 @@ async def test_sse_loop_retries_expected_stream_errors_quietly(
             raise asyncio.CancelledError
 
     coordinator._sleep = fake_sleep
-    caplog.set_level(logging.DEBUG, logger="custom_components.gaggiuino_profiler")
+    caplog.set_level(logging.DEBUG)
 
     with pytest.raises(asyncio.CancelledError):
         await coordinator.async_sse_loop()
@@ -193,7 +193,7 @@ async def test_sse_loop_survives_an_unexpected_error_and_logs_it(
             raise asyncio.CancelledError
 
     coordinator._sleep = fake_sleep
-    caplog.set_level(logging.DEBUG, logger="custom_components.gaggiuino_profiler")
+    caplog.set_level(logging.DEBUG)
 
     with pytest.raises(asyncio.CancelledError):
         await coordinator.async_sse_loop()
