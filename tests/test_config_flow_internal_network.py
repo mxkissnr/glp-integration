@@ -128,6 +128,7 @@ async def test_internal_url_none_when_info_is_malformed(
     url = await _auto_discover_internal_url(session)
 
     assert url is None
+    assert all("api/status" not in str(call) for call in aioclient_mock.mock_calls)
 
 
 async def test_internal_url_none_when_probe_times_out(
