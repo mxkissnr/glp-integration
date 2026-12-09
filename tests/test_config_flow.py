@@ -4,6 +4,8 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+import aiohttp
+import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -46,6 +48,27 @@ async def test_valid_url_but_unreachable_reports_cannot_connect(
     silently accepted."""
     aioclient_mock.get("http://localhost:8099/api/status", status=500)
     aioclient_mock.get("http://glp.example.com/api/status", status=500)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data=None
+    )
+    result2 = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"url": "http://glp.example.com"}
+    )
+    assert result2["type"] == "form"
+    assert result2["errors"] == {"url": "cannot_connect"}
+
+
+@pytest.mark.parametrize(
+    "error",
+    [aiohttp.ClientConnectionError(), TimeoutError(), ValueError("bad url")],
+)
+async def test_manual_url_read_error_reports_cannot_connect(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, error: Exception
+) -> None:
+    """Every failure a user-typed URL's probe can raise is a cannot_connect error."""
+    aioclient_mock.get("http://localhost:8099/api/status", status=500)
+    aioclient_mock.get("http://glp.example.com/api/status", exc=error)
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}, data=None

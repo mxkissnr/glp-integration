@@ -49,6 +49,10 @@ def test_container_port_none_when_no_network_data() -> None:
     assert _container_port({"network": {}}) is None
 
 
+def test_container_port_none_when_network_is_not_an_object() -> None:
+    assert _container_port({"network": ["8099/tcp"]}) is None
+
+
 def test_addon_hostname_prefers_explicit_hostname_field() -> None:
     assert _addon_hostname("5611d8a7_gaggiuino_local_profiler", {"hostname": "custom-host"}) == "custom-host"
 
@@ -102,6 +106,41 @@ async def test_internal_url_none_when_probe_fails(hass: HomeAssistant, aioclient
     aioclient_mock.get(
         "http://5611d8a7-gaggiuino-local-profiler:8099/api/status",
         exc=aiohttp.ClientConnectionError,
+    )
+
+    session = async_get_clientsession(hass)
+    url = await _auto_discover_internal_url(session)
+
+    assert url is None
+
+
+async def test_internal_url_none_when_info_is_malformed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A malformed info answer is a failure, and nothing is probed."""
+    aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
+    aioclient_mock.get(
+        "http://supervisor/addons/5611d8a7_gaggiuino_local_profiler/info",
+        json={"data": []},
+    )
+
+    session = async_get_clientsession(hass)
+    url = await _auto_discover_internal_url(session)
+
+    assert url is None
+
+
+async def test_internal_url_none_when_probe_times_out(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
+    aioclient_mock.get(
+        "http://supervisor/addons/5611d8a7_gaggiuino_local_profiler/info",
+        json={"data": {"network": {"8099/tcp": 8123}}},
+    )
+    aioclient_mock.get(
+        "http://5611d8a7-gaggiuino-local-profiler:8099/api/status",
+        exc=TimeoutError(),
     )
 
     session = async_get_clientsession(hass)
