@@ -38,10 +38,10 @@ async def _setup(hass: HomeAssistant) -> bool:
 async def test_guard_records_an_endpoint_the_coordinator_swallowed(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """The data coordinator treats /api/maintenance as best-effort: it reads
-    it through _fetch_optional, so a transport failure is swallowed. A request
-    the mock never registered still has to be reported, whichever way the
-    coordinator handles the failure."""
+    """The data coordinator reads /api/maintenance through _fetch_optional,
+    so a transport failure is best-effort there. A request the mock never
+    registered still has to be reported, even though the setup cannot tell it
+    apart from a real outage."""
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("maintenance",))
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
