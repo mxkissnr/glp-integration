@@ -1,10 +1,10 @@
 """Shared helpers for the integration test suite.
 
-Every coordinator swallows transport errors (`except Exception` in
-coordinator.py, settings_coordinator.py, machine_coordinator.py and
-live_coordinator.py), so a test that forgets to mock an endpoint still
-passes: aioclient_mock's assertion for the unmatched URL is swallowed and
-the coordinator silently falls back to its default. `record_unmatched_requests`
+The coordinators swallow transport errors (each catch is narrowed to
+`GLP_READ_ERRORS`, the live SSE loop also keeps one broad catch), so a test
+that forgets to mock an endpoint can still pass: aioclient_mock's assertion
+for the unmatched URL is swallowed or fails the setup, and the coordinator
+falls back to a default or a generic retry. `record_unmatched_requests`
 makes those swallowed assertions visible, and `mock_all_coordinator_endpoints`
 registers the whole endpoint set the four coordinators poll on first refresh,
 so a full `async_setup_entry` needs a single call.
