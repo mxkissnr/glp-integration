@@ -45,7 +45,7 @@ async def test_guard_records_an_endpoint_the_coordinator_swallowed(
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("maintenance",))
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
-        _ = await _setup(hass)
+        await _setup(hass)
 
     assert unmatched == [f"GET {URL}/api/maintenance"]
 
@@ -57,7 +57,7 @@ async def test_guard_fails_the_test_with_the_unmatched_request(
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("maintenance",))
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
-        _ = await _setup(hass)
+        await _setup(hass)
 
     with pytest.raises(pytest.fail.Exception) as failure:
         fail_on_unmatched_requests(unmatched)
