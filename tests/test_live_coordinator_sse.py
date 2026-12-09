@@ -3,6 +3,7 @@ _sse_connect_once()'s SSE-frame parsing and async_sse_loop()'s
 reconnect-with-backoff behavior. The regular REST poll path
 (_async_update_data) is covered separately in test_live_coordinator.py."""
 import asyncio
+import logging
 
 import aiohttp
 import pytest
@@ -129,3 +130,71 @@ async def test_sse_loop_resets_backoff_after_clean_connect(
 
     # 1st failure -> sleep(1); clean connect resets backoff -> sleep(1) again; 2nd failure -> sleep(2)
     assert sleep_calls == [1, 1, 2]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [aiohttp.ClientPayloadError("cut"), TimeoutError()],
+)
+async def test_sse_loop_retries_expected_stream_errors_quietly(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+) -> None:
+    coordinator = _make_coordinator(hass)
+
+    async def fake_connect_once():
+        raise error
+
+    monkeypatch.setattr(coordinator, "_sse_connect_once", fake_connect_once)
+
+    sleep_calls = []
+
+    async def fake_sleep(seconds: float):
+        sleep_calls.append(seconds)
+        if len(sleep_calls) >= 2:
+            raise asyncio.CancelledError
+
+    coordinator._sleep = fake_sleep
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(asyncio.CancelledError):
+        await coordinator.async_sse_loop()
+
+    assert sleep_calls == [1, 2]
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+
+
+async def test_sse_loop_survives_an_unexpected_error_and_logs_it(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    coordinator = _make_coordinator(hass)
+    connect_results = iter([RuntimeError("bug"), None])
+
+    async def fake_connect_once():
+        result = next(connect_results)
+        if result is not None:
+            raise result
+
+    monkeypatch.setattr(coordinator, "_sse_connect_once", fake_connect_once)
+
+    sleep_calls = []
+
+    async def fake_sleep(seconds: float):
+        sleep_calls.append(seconds)
+        if len(sleep_calls) >= 2:
+            raise asyncio.CancelledError
+
+    coordinator._sleep = fake_sleep
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(asyncio.CancelledError):
+        await coordinator.async_sse_loop()
+
+    # The failed attempt sleeps 1 s; the clean run resets the backoff to 1 s.
+    assert sleep_calls == [1, 1]
+    errors = [record for record in caplog.records if record.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "failed unexpectedly" in errors[0].getMessage()
+    assert errors[0].exc_info is not None

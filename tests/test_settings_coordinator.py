@@ -3,7 +3,10 @@ GET /api/machine/settings?category=<c> for every category in
 SETTINGS_CATEGORIES in parallel, isolating a single category's failure
 (machine unreachable, 501 on a non-Gaggiuino machine, etc.) from the rest
 instead of failing the whole update."""
+from typing import Any
+
 import aiohttp
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
@@ -55,6 +58,24 @@ async def test_isolates_a_single_category_failure(
 
     assert "scales" not in data
     assert set(data.keys()) == set(SETTINGS_CATEGORIES) - {"scales"}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{"text": "not json"}, {"json": ["led"]}, {"exc": TimeoutError()}],
+)
+async def test_isolates_an_invalid_category_body(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    # First matching registration wins, see test_isolates_a_single_category_failure.
+    aioclient_mock.get(_settings_url("led"), **response)
+    mock_all_coordinator_endpoints(aioclient_mock, URL, settings=SETTINGS_PAYLOADS)
+    coordinator = _make_coordinator(hass)
+
+    data = await coordinator._async_update_data()
+
+    assert "led" not in data
+    assert set(data.keys()) == set(SETTINGS_CATEGORIES) - {"led"}
 
 
 async def test_isolates_a_501_response(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

@@ -3,6 +3,8 @@ merging sysState.operationMode/coreVersion/timeAlive from GET /api/machine/live
 into the same dict returned for /api/machine/status, best-effort (a live-fetch
 failure must not fail the whole update since /api/machine/status already
 succeeded -- see test_live_fetch_failure_is_best_effort below)."""
+from typing import Any
+
 import aiohttp
 import pytest
 from homeassistant.core import HomeAssistant
@@ -71,6 +73,26 @@ async def test_live_sys_state_null_leaves_status_data_untouched(
     data = await coordinator._async_update_data()
 
     assert data == {"available": True, "pressure": 8.5}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"status": 500},
+        {"text": "not json"},
+        {"exc": TimeoutError()},
+        {"json": []},
+        {"json": {"sysState": "booting"}},
+    ],
+)
+async def test_live_read_errors_and_odd_payloads_keep_the_status_data(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    aioclient_mock.get(f"{URL}/api/machine/status", json={"available": True, "pressure": 8.5})
+    aioclient_mock.get(f"{URL}/api/machine/live", **response)
+    coordinator = _make_coordinator(hass, aioclient_mock)
+
+    assert await coordinator._async_update_data() == {"available": True, "pressure": 8.5}
 
 
 async def test_status_unavailable_returns_empty_dict_without_calling_live(
