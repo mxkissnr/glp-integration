@@ -157,13 +157,18 @@ async def test_sse_loop_retries_expected_stream_errors_quietly(
             raise asyncio.CancelledError
 
     coordinator._sleep = fake_sleep
-    caplog.set_level(logging.DEBUG)
+    caplog.set_level(logging.DEBUG, logger="custom_components.gaggiuino_profiler")
 
     with pytest.raises(asyncio.CancelledError):
         await coordinator.async_sse_loop()
 
     assert sleep_calls == [1, 2]
-    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert not [
+        record
+        for record in caplog.records
+        if record.name.startswith("custom_components.gaggiuino_profiler")
+        and record.levelno >= logging.ERROR
+    ]
 
 
 async def test_sse_loop_survives_an_unexpected_error_and_logs_it(
@@ -187,14 +192,19 @@ async def test_sse_loop_survives_an_unexpected_error_and_logs_it(
             raise asyncio.CancelledError
 
     coordinator._sleep = fake_sleep
-    caplog.set_level(logging.DEBUG)
+    caplog.set_level(logging.DEBUG, logger="custom_components.gaggiuino_profiler")
 
     with pytest.raises(asyncio.CancelledError):
         await coordinator.async_sse_loop()
 
     # The failed attempt sleeps 1 s; the clean run resets the backoff to 1 s.
     assert sleep_calls == [1, 1]
-    errors = [record for record in caplog.records if record.levelno == logging.ERROR]
+    errors = [
+        record
+        for record in caplog.records
+        if record.name.startswith("custom_components.gaggiuino_profiler")
+        and record.levelno == logging.ERROR
+    ]
     assert len(errors) == 1
     assert "failed unexpectedly" in errors[0].getMessage()
     assert errors[0].exc_info is not None
