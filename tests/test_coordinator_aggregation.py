@@ -137,11 +137,13 @@ def test_parse_ts_returns_none_for_unreadable_values(value: object) -> None:
 @pytest.mark.parametrize(
     "response",
     [{"text": "not json"}, {"exc": TimeoutError()}, {"exc": aiohttp.ClientConnectionError()}],
+    ids=["invalid", "timeout", "unreachable"],
 )
 async def test_optional_endpoint_read_error_defaults_gracefully(
     hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
 ) -> None:
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=[_shot()], skip=("maintenance",))
+    # maintenance is skipped above, so its failing body must be registered here.
     strict_aioclient_mock.get(f"{URL}/api/maintenance", **response)
     data = await _refresh(hass)
     assert data["maint_descaling"] == {}

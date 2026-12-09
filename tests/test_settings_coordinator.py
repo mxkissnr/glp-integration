@@ -63,6 +63,7 @@ async def test_isolates_a_single_category_failure(
 @pytest.mark.parametrize(
     "response",
     [{"text": "not json"}, {"json": ["led"]}, {"exc": TimeoutError()}],
+    ids=["invalid", "list-body", "timeout"],
 )
 async def test_isolates_an_invalid_category_body(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]

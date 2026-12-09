@@ -84,6 +84,7 @@ async def test_live_sys_state_null_leaves_status_data_untouched(
         {"json": []},
         {"json": {"sysState": "booting"}},
     ],
+    ids=["rejected", "invalid", "timeout", "list-body", "non-object-sysstate"],
 )
 async def test_live_read_errors_and_odd_payloads_keep_the_status_data(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]

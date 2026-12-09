@@ -135,6 +135,7 @@ async def test_sse_loop_resets_backoff_after_clean_connect(
 @pytest.mark.parametrize(
     "error",
     [aiohttp.ClientPayloadError("cut"), TimeoutError()],
+    ids=["truncated", "timeout"],
 )
 async def test_sse_loop_retries_expected_stream_errors_quietly(
     hass: HomeAssistant,
