@@ -1,10 +1,11 @@
 """Tests for the unmocked-request guard itself (#238).
 
-The guard exists because the coordinators swallow every exception: aioclient's
-AssertionError for an unmocked URL disappears into a coordinator's
-`except Exception`, so a test that forgot an endpoint still passes and asserts
-against the fallback data. These tests pin the guard's own behaviour -- a run
-that leaves an endpoint unmocked is reported, a fully mocked one is not.
+The guard exists because a coordinator can stop at an unmocked URL without the
+test noticing: aioclient's AssertionError either disappears into a broad
+`except Exception` or fails the setup with a generic retry, and either way a
+test that forgot an endpoint can still assert against fallback data. These
+tests pin the guard's own behaviour -- a run that leaves an endpoint unmocked
+is reported, a fully mocked one is not.
 """
 import pytest
 from homeassistant.core import HomeAssistant
@@ -22,24 +23,29 @@ from tests.common import (
 URL = "http://glp.example.com"
 
 
-async def _setup(hass: HomeAssistant) -> None:
+async def _setup(hass: HomeAssistant) -> bool:
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
+    # A narrowed catch no longer hides an unmocked URL, so an unexpected
+    # failure here shows up as a failed (not raised) setup -- the guard below
+    # is what names the request.
+    ok = await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    return ok
 
 
 @pytest.mark.allow_unmatched_requests
 async def test_guard_records_an_endpoint_the_coordinator_swallowed(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    """The data coordinator treats /api/maintenance as best-effort: the
-    unmocked URL raises inside it, the exception is swallowed and setup still
-    succeeds. The guard must report the request all the same."""
+    """The data coordinator treats /api/maintenance as best-effort: it reads
+    it through _fetch_optional, so a transport failure is swallowed. A request
+    the mock never registered still has to be reported, whichever way the
+    coordinator handles the failure."""
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("maintenance",))
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
-        await _setup(hass)
+        _ = await _setup(hass)
 
     assert unmatched == [f"GET {URL}/api/maintenance"]
 
@@ -51,7 +57,7 @@ async def test_guard_fails_the_test_with_the_unmatched_request(
     mock_all_coordinator_endpoints(aioclient_mock, URL, skip=("maintenance",))
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
-        await _setup(hass)
+        _ = await _setup(hass)
 
     with pytest.raises(pytest.fail.Exception) as failure:
         fail_on_unmatched_requests(unmatched)
@@ -65,7 +71,7 @@ async def test_guard_stays_quiet_when_every_endpoint_is_mocked(
     mock_all_coordinator_endpoints(aioclient_mock, URL)
 
     with record_unmatched_requests(aioclient_mock) as unmatched:
-        await _setup(hass)
+        assert await _setup(hass)
 
     assert unmatched == []
     fail_on_unmatched_requests(unmatched)  # must not raise
