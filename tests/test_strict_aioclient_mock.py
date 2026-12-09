@@ -27,8 +27,8 @@ async def _setup(hass: HomeAssistant) -> bool:
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
     # A narrowed catch no longer hides an unmocked URL, so an unexpected
-    # failure here shows up as a failed (not raised) setup -- the guard below
-    # is what names the request.
+    # failure here shows up as a failed setup rather than a raised one -- the
+    # guard below is what names the request.
     ok = await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return ok
