@@ -35,7 +35,7 @@ async def _setup(hass: HomeAssistant) -> bool:
 
 
 @pytest.mark.allow_unmatched_requests
-async def test_guard_records_an_endpoint_the_coordinator_swallowed(
+async def test_guard_records_an_unmocked_optional_endpoint(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """The data coordinator reads /api/maintenance through _fetch_optional,
