@@ -4,10 +4,12 @@ import asyncio
 
 import aiohttp
 import pytest
+import yarl
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from multidict import CIMultiDict, CIMultiDictProxy
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.auth import GlpAuth
@@ -145,6 +147,23 @@ async def test_post_gives_up_after_second_401() -> None:
     assert exc_info.value.translation_key == "app_request_rejected"
     assert exc_info.value.translation_placeholders == {"status": "401"}
     assert len(session.posts) == 2
+
+
+async def test_failed_post_never_logs_the_token(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, caplog: pytest.LogCaptureFixture
+) -> None:
+    aioclient_mock.get(f"{URL}/api/token", json={"apiToken": "tok-123"})
+    url = yarl.URL(f"{URL}/api/machine/tare")
+    headers = CIMultiDictProxy(CIMultiDict({"X-GLP-Token": "tok-123"}))
+    error = aiohttp.ClientResponseError(aiohttp.RequestInfo(url, "POST", headers, url), (), status=500)
+    assert "tok-123" in repr(error)
+    aioclient_mock.post(str(url), exc=error)
+
+    with pytest.raises(HomeAssistantError):
+        await GlpAuth(async_get_clientsession(hass), URL).post("/api/machine/tare", json={})
+
+    assert "GLP request failed: /api/machine/tare HTTP 500" in caplog.text
+    assert "tok-123" not in caplog.text
 
 
 async def test_reject_if_unauthorized_drops_the_token_only_on_401() -> None:
