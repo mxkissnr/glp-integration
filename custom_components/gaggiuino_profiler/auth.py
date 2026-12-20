@@ -139,9 +139,10 @@ class GlpAuth:
 
     def _fail(self, path: str, err: aiohttp.ClientError | TimeoutError) -> NoReturn:
         # The raw error goes to the log only; the user sees a translated text.
-        # repr(), not str(): ClientResponseError.__str__ reads request_info.real_url,
-        # which raises when the error was built without a request.
-        _LOGGER.error("GLP request failed: %s %s", path, repr(err))
+        # Never log a ClientResponseError itself: its repr() contains the request
+        # headers and with them the token (#445).
+        reason = f"HTTP {err.status}" if isinstance(err, aiohttp.ClientResponseError) else repr(err)
+        _LOGGER.error("GLP request failed: %s %s", path, reason)
         raise request_error(err) from err
 
     async def _fetch(self) -> None:
