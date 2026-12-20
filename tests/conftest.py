@@ -1,7 +1,9 @@
 """Global fixtures for the glp-integration test suite."""
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from syrupy.assertion import SnapshotAssertion
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import MOCK_URL, fail_on_unmatched_requests, record_unmatched_requests
@@ -40,6 +42,16 @@ def _fail_on_unmatched_requests(request: pytest.FixtureRequest):
     with record_unmatched_requests(aioclient_mock) as unmatched:
         yield
     fail_on_unmatched_requests(unmatched)
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """Always use the Home Assistant extension, which stores in tests/snapshots.
+
+    syrupy and the Home Assistant plugin both define `snapshot` and read
+    different folders; without this the plugin load order decides (#443).
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
 @pytest.fixture
