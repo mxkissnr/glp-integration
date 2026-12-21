@@ -142,3 +142,54 @@ test('a needle that only matches partially still resolves, so existing setups ke
   });
   assert.equal(inst._resolvePrefix(), 'sensor.kitchen_gaggimate_');
 });
+
+// An additional machine of the app has no *_machine_status entity. The card
+// must not fall back to the default machine's values and power switch.
+const EXTRA_STATES = {
+  'switch.default': { state: 'on' },
+  [`${P}machine_status`]: {
+    state: 'online',
+    attributes: {
+      friendly_name: 'Gaggiuino Machine Status',
+      switch_entity: 'switch.default',
+      recent_shots: [{ id: 7, profile: 'Default machine shot', yield_g: 36 }],
+      machines: [
+        { id: 1, name: 'Gaggiuino', isDefault: true },
+        { id: 2, name: 'Office', isDefault: false },
+      ],
+    },
+  },
+  'sensor.office_machine_2_status': { state: 'configured', attributes: {} },
+};
+
+for (const machine of ['Office', 2]) {
+  test(`machine ${machine} (additional) shows neither the default machine's shot nor its switch`, () => {
+    window.localStorage.clear();
+    // What earlier versions stored for this card.
+    const key = `glp_switch_entity_${String(machine).toLowerCase()}`;
+    window.localStorage.setItem(key, 'switch.default');
+
+    const card = renderCard({ machine }, { language: 'en', states: EXTRA_STATES });
+
+    assert.equal(card._resolvePrefix(), 'sensor.office_machine_2_');
+    assert.equal(card._switchEntity, null);
+    assert.equal(window.localStorage.getItem(key), null);
+    assert.equal(powerButton(card), null);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /Default machine shot/);
+  });
+}
+
+test('an additional machine keeps a switch set in the card configuration', () => {
+  window.localStorage.clear();
+  const card = renderCard({ machine: 'Office', switch_entity: 'switch.office' },
+    { language: 'en', states: { ...EXTRA_STATES, 'switch.office': { state: 'on' } } });
+  assert.equal(card._switchEntity, 'switch.office');
+  assert.ok(powerButton(card));
+});
+
+test('the default machine by name or id, and an unknown name, still resolve as before', () => {
+  for (const machine of ['Gaggiuino', 1, 'Nowhere']) {
+    const inst = makeInstance({ config: { machine }, states: EXTRA_STATES });
+    assert.equal(inst._resolvePrefix(), P, String(machine));
+  }
+});

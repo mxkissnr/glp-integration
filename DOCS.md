@@ -85,7 +85,7 @@ theme: ember-espresso
 | `entity_prefix` | Prefix shared by this integration's entities. Takes precedence over `machine` when both are set. | *(auto — from the `*_machine_status` entity)* |
 | `switch_entity` | Switch entity of the machine's smart plug. The header power button toggles it, and the card shows an "off" view while it reports `off` or `unavailable`. | *(auto — from the `machine_status` sensor's `switch_entity` attribute)* |
 | `glp_url` | URL of the GLP app's web interface. Adds a "GLP ↗" link to the footer. | *(none)* |
-| `machine` | Name or id of one machine from the app's multi-machine registry. Matches the `*_machine_status` entity whose name or entity id references it, and scopes the remembered switch entity per machine so two cards don't overwrite each other. | *(auto — first Gaggiuino-named machine, else the first one found)* |
+| `machine` | Name or id of one machine from the app's multi-machine registry. Matches the `*_machine_status` entity whose name or entity id references it, and scopes the remembered switch entity per machine so two cards don't overwrite each other. The integration has shots, live values and a switch only for the default machine: for any other machine the card stays empty instead of showing the default one, and has a power button only when you set `switch_entity`. | *(auto — first Gaggiuino-named machine, else the first one found)* |
 | `theme` | One of the eight colour presets below. Colours the card's accent tokens and the machine icon. | *(none — Home Assistant's `--primary-color`)* |
 | `accent_color` | Custom flat accent colour as `#rrggbb`, instead of a preset. Overrides `theme`. Values that aren't a six-digit hex colour are ignored. | *(none)* |
 | `accent_gradient` | Custom two-stop gradient as `["#rrggbb", "#rrggbb"]`. Overrides `theme` and `accent_color`. Values that aren't six-digit hex colours are ignored. | *(none)* |
@@ -165,7 +165,7 @@ theme: ember-espresso
 | `glp_url` | URL of the GLP app on port 8099. Only needed when the card is used outside Home Assistant or ingress auto-detection doesn't apply. | *(auto — HA ingress)* |
 | `glp_token` | API token of the GLP app, only for direct-URL mode. Warning: every Home Assistant user who can open the dashboard can read it in the YAML. | *(none)* |
 | `switch_entity` | Switch entity of the machine. The card shows an "off" view while it reports `off` or `unavailable`. | *(auto — from the `machine_status` sensor's `switch_entity` attribute)* |
-| `machine` | Name or id of one machine from the app's multi-machine registry. Selects which machine's `*_machine_status` entity provides `switch_entity`, tags each placed order with the machine name, and scopes the machine theme. | *(auto — first Gaggiuino-named machine, else the first one found)* |
+| `machine` | Name or id of one machine from the app's multi-machine registry. Selects which machine's `*_machine_status` entity provides `switch_entity`, tags each placed order with the machine name, and scopes the machine theme. For a machine other than the default one, set `switch_entity` yourself; the default machine's switch is not used. | *(auto — first Gaggiuino-named machine, else the first one found)* |
 | `new_badge_days` | How many days a newly added menu item keeps its NEW badge. | `7` |
 | `theme` | One of the eight colour presets below. Colours the order button, the selection highlights and the machine icon. | *(none — Home Assistant's `--primary-color`)* |
 | `accent_color` | Custom flat accent colour as `#rrggbb`, instead of a preset. Overrides `theme`. Values that aren't a six-digit hex colour are ignored. | *(none)* |
@@ -274,7 +274,7 @@ If you enable both, some entities will look duplicated (this integration's `Mach
 | Machine Live Weight | Live weight on the scale | g |
 | Machine Uptime | Controller uptime since its last restart | s |
 | Machine Active Profile | Profile currently active on the machine | — |
-| Pump Flow | Live pump flow rate | L/min |
+| Pump Flow | Live pump flow rate | mL/s |
 | Weight Flow | Live flow rate on the scale | g/s |
 | Water Temperature | Live water (boiler inlet) temperature | °C |
 

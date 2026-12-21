@@ -3192,9 +3192,27 @@ ${SHEET_STYLES}
     const needleSlug = needle.replace(/\s+/g, "_");
     const exact = candidates.find((id) => hasExactStatusId(id, needleSlug) || hasExactFriendlyName(id, hass, needle));
     if (exact) return exact;
+    if (additionalMachine(hass, machine)) return void 0;
     return candidates.find((id) => hass.states[id]?.attributes?.friendly_name?.toLowerCase().includes(needle) || id.toLowerCase().includes(needleSlug));
   }
   __name(matchMachineStatusEntity, "matchMachineStatusEntity");
+  function additionalMachine(hass, machine) {
+    if (!hass || !machine) return null;
+    const needle = String(machine).toLowerCase();
+    let found = null;
+    for (const id of Object.keys(hass.states)) {
+      if (!id.endsWith("_machine_status")) continue;
+      const list = hass.states[id]?.attributes?.machines;
+      if (!Array.isArray(list)) continue;
+      for (const m2 of list) {
+        if (String(m2.name || "").toLowerCase() !== needle && String(m2.id) !== needle) continue;
+        if (m2.isDefault) return null;
+        found = m2;
+      }
+    }
+    return found;
+  }
+  __name(additionalMachine, "additionalMachine");
   function appMachineEntry(hass, machine) {
     if (!hass) return null;
     const statusIds = Object.keys(hass.states).filter((id) => id.endsWith("_machine_status"));
@@ -3263,6 +3281,7 @@ ${SHEET_STYLES}
     if (machine) {
       const matched = matchMachineStatusEntity(hass, candidates, machine);
       if (matched) return matched;
+      if (additionalMachine(hass, machine)) return void 0;
     }
     const found = candidates.find((id) => hass.states[id]?.attributes?.friendly_name?.toLowerCase().includes("gaggiuino"));
     return found || candidates[0];
@@ -3771,7 +3790,9 @@ ${SHEET_STYLES}
     // A long press on the header opens the machine itself: its switch entity
     // when one is configured, the status sensor otherwise.
     _longPressHeader() {
-      moreInfo(this, this._switchEntity || this._resolvePrefix() + "machine_status");
+      const prefix = this._resolvePrefix();
+      const status = [`${prefix}machine_status`, `${prefix}status`].find((id) => this._hass?.states[id]);
+      moreInfo(this, this._switchEntity || status || `${prefix}machine_status`);
       haptic(this, "selection");
     }
     // Tapping a live value opens that entity's history.
@@ -4388,13 +4409,23 @@ ${SHEET_STYLES}
       }
       const candidates = this._stateKeys().filter((id) => id.endsWith("_machine_status"));
       const matched = findMachineStatusEntity(this._hass, this._config?.machine, candidates);
-      const prefix = matched ? matched.replace(/machine_status$/, "") : "sensor.gaggiuino_local_profiler_";
+      const prefix = matched ? matched.replace(/machine_status$/, "") : this._additionalPrefix() ?? "sensor.gaggiuino_local_profiler_";
       this._prefixStates = states;
       this._prefixEntities = this._hass.entities;
       this._prefixDevices = this._hass.devices;
       this._prefixConfig = this._config;
       this._prefixValue = prefix;
       return prefix;
+    }
+    // An additional machine only has its own `machine_<id>_status` entity (and
+    // `..._reachable`); reading under that prefix leaves everything else empty
+    // instead of showing the default machine's values.
+    _additionalPrefix() {
+      const extra = additionalMachine(this._hass, this._config?.machine);
+      if (!extra) return null;
+      const tail = `machine_${extra.id}_status`;
+      const own = this._stateKeys().find((id) => id.startsWith("sensor.") && (id.endsWith(`_${tail}`) || id.endsWith(`.${tail}`)));
+      return own ? own.replace(/status$/, "") : `sensor.machine_${extra.id}_`;
     }
     // The app's machines[] entry, cached like _resolvePrefix(): appMachineEntry()
     // rescans every *_machine_status key on each call, and the render asks for it
@@ -4646,6 +4677,9 @@ ${SHEET_STYLES}
       if (resolvedSwitch && resolvedSwitch !== this._switchEntity) {
         this._switchEntity = resolvedSwitch;
         localStorage.setItem(this._switchStorageKey(), resolvedSwitch);
+      } else if (!resolvedSwitch && this._switchEntity && !this._config.entity_prefix && additionalMachine(this._hass, this._config.machine)) {
+        this._switchEntity = null;
+        localStorage.removeItem(this._switchStorageKey());
       }
       const switchState = this._switchEntity ? this._hass.states[this._switchEntity] : null;
       const uptimePreheatEl = parseFloat(this._val("preheat_elapsed", null));

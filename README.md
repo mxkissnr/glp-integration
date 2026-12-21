@@ -163,7 +163,7 @@ To run a beta release instead, either enable the *Pre-release* entity on the int
 | Machine Live Weight | Current weight on scale | g |
 | Machine Uptime | Controller uptime | s |
 | Machine Active Profile | Currently active brew profile name | — |
-| Pump Flow | Live pump flow rate | L/min |
+| Pump Flow | Live pump flow rate | mL/s |
 | Weight Flow | Live flow rate on the scale | g/s |
 | Water Temperature | Live water (boiler inlet) temperature | °C |
 

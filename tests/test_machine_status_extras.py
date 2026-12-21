@@ -57,6 +57,8 @@ def test_pump_flow_native_value():
     sensor = _machine_sensor("pump_flow", MACHINE_STATUS)
     assert sensor.native_value == 1.23
     assert sensor.suggested_object_id == "pump_flow"
+    # The app sends the machine's own ml/s.
+    assert sensor.native_unit_of_measurement == "mL/s"
 
 
 def test_weight_flow_native_value():

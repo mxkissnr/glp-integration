@@ -11,7 +11,7 @@ import { T, TIn, SUPPORTED_LANGS, setLang, getLang } from './i18n.ts';
 import { roastAgeDays, esc, safeUrl, parseTs, THEME_PRESETS, HEX_COLOR_RE } from './helpers.ts';
 import { MACHINE_ICON_MINI, ICONS } from './icons.ts';
 import { applySemanticColorContrast } from '../../shared/contrast.ts';
-import { appMachineEntry, appMachineTheme, appMachineType, findMachineStatusEntity } from '../../shared/machine.ts';
+import { additionalMachine, appMachineEntry, appMachineTheme, appMachineType, findMachineStatusEntity } from '../../shared/machine.ts';
 import { moreInfo, toast, haptic } from '../../shared/ha-events.ts';
 import { GlpSheet } from '../../shared/sheet.ts';
 import type { GlpSheetContent } from '../../shared/sheet.ts';
@@ -596,7 +596,10 @@ class GlpCard extends HTMLElement {
   // A long press on the header opens the machine itself: its switch entity
   // when one is configured, the status sensor otherwise.
   _longPressHeader(): void {
-    moreInfo(this, this._switchEntity || this._resolvePrefix() + 'machine_status');
+    const prefix = this._resolvePrefix();
+    // An additional machine's own sensor is `machine_<id>_status`.
+    const status = [`${prefix}machine_status`, `${prefix}status`].find(id => this._hass?.states[id]);
+    moreInfo(this, this._switchEntity || status || `${prefix}machine_status`);
     haptic(this, 'selection');
   }
 
@@ -1286,13 +1289,25 @@ class GlpCard extends HTMLElement {
     const matched = findMachineStatusEntity(this._hass, this._config?.machine, candidates);
     const prefix = matched
       ? matched.replace(/machine_status$/, '')
-      : 'sensor.gaggiuino_local_profiler_';
+      : this._additionalPrefix() ?? 'sensor.gaggiuino_local_profiler_';
     this._prefixStates = states;
     this._prefixEntities = this._hass!.entities;
     this._prefixDevices = this._hass!.devices;
     this._prefixConfig = this._config;
     this._prefixValue = prefix;
     return prefix;
+  }
+
+  // An additional machine only has its own `machine_<id>_status` entity (and
+  // `..._reachable`); reading under that prefix leaves everything else empty
+  // instead of showing the default machine's values.
+  _additionalPrefix(): string | null {
+    const extra = additionalMachine(this._hass, this._config?.machine);
+    if (!extra) return null;
+    const tail = `machine_${extra.id}_status`;
+    const own = this._stateKeys().find(id =>
+      id.startsWith('sensor.') && (id.endsWith(`_${tail}`) || id.endsWith(`.${tail}`)));
+    return own ? own.replace(/status$/, '') : `sensor.machine_${extra.id}_`;
   }
 
   // The app's machines[] entry, cached like _resolvePrefix(): appMachineEntry()
@@ -1568,6 +1583,11 @@ class GlpCard extends HTMLElement {
     if (resolvedSwitch && resolvedSwitch !== this._switchEntity) {
       this._switchEntity = resolvedSwitch;
       localStorage.setItem(this._switchStorageKey(), resolvedSwitch);
+    } else if (!resolvedSwitch && this._switchEntity && !this._config.entity_prefix &&
+        additionalMachine(this._hass, this._config.machine)) {
+      // Earlier versions remembered the default machine's switch here.
+      this._switchEntity = null;
+      localStorage.removeItem(this._switchStorageKey());
     }
     const switchState = this._switchEntity ? this._hass!.states[this._switchEntity] : null;
     // Derived from preheat_elapsed (restart-safe, persisted by the add-on),
