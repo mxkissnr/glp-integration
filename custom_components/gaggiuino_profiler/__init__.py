@@ -161,15 +161,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                     translation_placeholders={"task": task},
                 )
             coord = _loaded_coordinator(hass)
-            try:
-                async with coord._session.post(
-                    f"{coord._url}/api/maintenance/{task}/done{_machine_query_suffix(call)}",
-                    headers=await coord.auth.headers(),
-                    timeout=aiohttp.ClientTimeout(total=10),
-                ) as r:
-                    r.raise_for_status()
-            except (aiohttp.ClientError, TimeoutError) as err:
-                raise request_error(err) from err
+            await coord.auth.post(f"/api/maintenance/{task}/done{_machine_query_suffix(call)}")
             await coord.async_request_refresh()
 
         hass.services.async_register(
@@ -209,9 +201,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
                 return len(shots)
 
             try:
-                async with coord._session.get(
-                    f"{coord._url}/api/backup{_machine_query_suffix(call)}",
-                    headers=await coord.auth.headers(),
+                async with coord.auth.request(
+                    "GET",
+                    f"/api/backup{_machine_query_suffix(call)}",
                     # Streaming: no overall body deadline, only socket-level
                     # timeouts, so a large backup on a slow Pi cannot time out.
                     timeout=aiohttp.ClientTimeout(total=None, sock_connect=10, sock_read=60),
@@ -257,10 +249,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
             target_time = call.data.get("target_time")
             target_at = int(dt_util.as_utc(target_time).timestamp() * 1000) if target_time else None
             try:
-                async with coord._session.post(
-                    f"{coord._url}/api/preheat/ready-by{_machine_query_suffix(call)}",
+                async with coord.auth.request(
+                    "POST",
+                    f"/api/preheat/ready-by{_machine_query_suffix(call)}",
                     json={"targetAt": target_at},
-                    headers=await coord.auth.headers(),
                     timeout=aiohttp.ClientTimeout(total=10),
                 ) as r:
                     if r.status == 400:

@@ -218,3 +218,14 @@ test('a card for an additional machine offers no ready-by, it would schedule the
   assert.ok(powerButton(card));
   assert.ok(!card.shadowRoot.querySelector('[data-action="set-ready-by"]'));
 });
+
+test('the last-shot values are found under both the older and the current entity ids', () => {
+  const P = 'sensor.gaggiuino_local_profiler_';
+  const read = (states) => {
+    const card = renderCard({}, { language: 'en', states: { ...EXTRA_STATES, ...states } });
+    return ['yield', 'brew_ratio', 'avg_pressure'].map((older, i) =>
+      card._val(card._lastShotId(`last_shot_${older}`, `last_shot_${['weight', 'ratio', 'pressure'][i]}`)));
+  };
+  assert.deepEqual(read({ [`${P}last_shot_weight`]: { state: '36' }, [`${P}last_shot_ratio`]: { state: '2' }, [`${P}last_shot_pressure`]: { state: '9' } }), ['36', '2', '9']);
+  assert.deepEqual(read({ [`${P}last_shot_yield`]: { state: '37' }, [`${P}last_shot_brew_ratio`]: { state: '3' }, [`${P}last_shot_avg_pressure`]: { state: '8' } }), ['37', '3', '8']);
+});

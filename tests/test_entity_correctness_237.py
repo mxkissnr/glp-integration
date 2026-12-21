@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.binary_sensor import (
@@ -189,3 +190,46 @@ def test_shot_count_uses_total_state_class() -> None:
     description = next(d for d in SENSORS if d.key == "shot_count")
 
     assert description.state_class is SensorStateClass.TOTAL
+
+
+async def test_shot_event_for_the_first_shot_and_not_for_restored_ones(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
+    events: list[dict] = []
+    hass.bus.async_listen(f"{DOMAIN}_shot_completed", lambda event: events.append(event.data))
+    coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
+    now = int(dt_util.utcnow().timestamp())
+
+    async def poll(*shots: dict) -> list[int]:
+        events.clear()
+        strict_aioclient_mock.clear_requests()
+        mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=list(shots))
+        await coordinator._async_update_data()
+        await hass.async_block_till_done()
+        return [event["shot_id"] for event in events]
+
+    assert await poll() == []
+    # A backup restored into an empty app brings back an old shot.
+    assert await poll({"id": 5, "timestamp": now - 86400}) == []
+    # A completed shot, also when it is the first one ever.
+    assert await poll({"id": 5, "timestamp": now - 86400}, {"id": 6, "timestamp": now}) == [6]
+    # Shot 6 disappears and comes back: no second event.
+    assert await poll({"id": 5, "timestamp": now - 86400}) == []
+    assert await poll({"id": 5, "timestamp": now - 86400}, {"id": 6, "timestamp": now}) == []
+    assert await poll({"id": 7, "timestamp": now + 60}) == [7]
+
+
+async def test_shot_event_for_the_very_first_shot(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
+    events: list[dict] = []
+    hass.bus.async_listen(f"{DOMAIN}_shot_completed", lambda event: events.append(event.data))
+    coordinator = GlpDataCoordinator(hass, async_get_clientsession(hass), URL)
+    mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=[])
+    await coordinator._async_update_data()
+    strict_aioclient_mock.clear_requests()
+    shot = {"id": 1, "timestamp": int(dt_util.utcnow().timestamp())}
+    mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=[shot])
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert [event["shot_id"] for event in events] == [1]

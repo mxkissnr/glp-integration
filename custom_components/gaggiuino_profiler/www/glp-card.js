@@ -4476,6 +4476,11 @@ ${SHEET_STYLES}
       if (task) return this._s(task[1]);
       return suffix === _GlpCard.MAINT_GRINDERS[0] ? this._s(_GlpCard.MAINT_GRINDERS[1]) : void 0;
     }
+    // Same for three last-shot sensors: older installs kept the display-name id,
+    // newer ones carry the sensor's key.
+    _lastShotId(older, current) {
+      return this._s(older) ? older : current;
+    }
     _val(suffix, fallback = "—") {
       const s4 = this._s(suffix);
       return s4 && s4.state !== "unknown" && s4.state !== "unavailable" ? s4.state : fallback;
@@ -4740,9 +4745,9 @@ ${SHEET_STYLES}
       const grinder = shotObj?.grinder ?? null;
       const grind = shotObj?.grind ?? null;
       const duration = shotObj != null ? shotObj.duration != null ? shotObj.duration.toFixed(1) : null : this._num("last_shot_duration", 1);
-      const weight = shotObj != null ? shotObj.yield_g != null ? shotObj.yield_g.toFixed(1) : null : this._num("last_shot_yield", 1);
-      const ratio = shotObj != null ? shotObj.ratio != null ? shotObj.ratio.toFixed(2) : null : this._num("last_shot_brew_ratio", 2);
-      const pressure = shotObj != null ? shotObj.pressure != null ? shotObj.pressure.toFixed(1) : null : this._num("last_shot_avg_pressure", 1);
+      const weight = shotObj != null ? shotObj.yield_g != null ? shotObj.yield_g.toFixed(1) : null : this._num(this._lastShotId("last_shot_yield", "last_shot_weight"), 1);
+      const ratio = shotObj != null ? shotObj.ratio != null ? shotObj.ratio.toFixed(2) : null : this._num(this._lastShotId("last_shot_brew_ratio", "last_shot_ratio"), 2);
+      const pressure = shotObj != null ? shotObj.pressure != null ? shotObj.pressure.toFixed(1) : null : this._num(this._lastShotId("last_shot_avg_pressure", "last_shot_pressure"), 1);
       const rating = shotObj != null ? shotObj.rating || null : (() => {
         const v2 = parseInt(this._val("last_shot_rating", null));
         return !isNaN(v2) && v2 >= 1 && v2 <= 5 ? v2 : null;

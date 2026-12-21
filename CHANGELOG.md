@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 **Fixed**
+- The event `gaggiuino_profiler_shot_completed` now also fires for the very first shot, and no longer for a shot that comes back from a restore or the trash.
+- The actions `maintenance_done`, `backup` and `set_ready_by` work on the first try after the app got a new token, for example after a restore.
+- Shot Card: yield, ratio and average pressure of the last shot are found under the current entity ids too.
+- Order Card: beans with the same name are numbered, so each one selects its own bean.
 - Shot Card: setting or cancelling "Ready by" now also works when `machine` is a name. A card for an additional machine no longer offers it, because the app schedules only its default machine.
 - The average pressure of the last shot now matches the GLP app instead of including pre-infusion and the end of the shot. This needs the next GLP app version; with an older one the value stays as before.
 - The temperature offset and the startup heat delta now keep half steps such as 5.5 instead of saving 5.

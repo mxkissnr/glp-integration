@@ -10,7 +10,7 @@ timing dependency between all four coordinators. `GlpAuth` decouples that:
 it is constructed once per config entry and lazily fetches+caches the token
 on first use, independent of any particular coordinator's update cycle.
 
-It is also the single place that writes through the API: `post()` retries
+It is also the single place that writes through the API: `request()` retries
 once with a freshly fetched token when the cached one is rejected, so an app
 reinstall or a restore with a new token no longer leaves every control
 answering 401 until Home Assistant restarts. `reject_if_unauthorized()` gives
@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import NoReturn
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any, NoReturn
 
 import aiohttp
 from homeassistant.exceptions import HomeAssistantError
@@ -108,34 +110,34 @@ class GlpAuth:
             return UpdateFailed(translation_domain=DOMAIN, translation_key="machine_unreachable")
         return UpdateFailed(translation_domain=DOMAIN, translation_key="app_unreachable")
 
+    @asynccontextmanager
+    async def request(self, method: str, path: str, **kwargs: Any) -> AsyncIterator[aiohttp.ClientResponse]:
+        """Send a request with the cached token, once more with a fresh one on a 401.
+
+        The token changes with an app reinstall or a restore."""
+        for last_try in (False, True):
+            async with self._session.request(
+                method, f"{self._url}{path}", headers=await self.headers(), **kwargs
+            ) as response:
+                if response.status == 401:
+                    self.invalidate()
+                    if not last_try:
+                        continue
+                yield response
+                return
+
     async def post(self, path: str, json: dict | None = None, timeout: float = 10) -> None:
-        """POST *path* with the cached token, retrying once on a 401.
+        """POST *path*, see `request`.
 
         Every failure surfaces as a `HomeAssistantError` so the UI shows a
         translated message instead of a raw aiohttp exception."""
         try:
-            await self._post_once(path, json, timeout)
-        except aiohttp.ClientResponseError as err:
-            if err.status != 401:
-                self._fail(path, err)
-            # The cached token was rejected (app reinstall, restore with a new
-            # token): drop it, fetch a fresh one and retry exactly once.
-            self.invalidate()
-            try:
-                await self._post_once(path, json, timeout)
-            except (aiohttp.ClientError, TimeoutError) as retry_err:
-                self._fail(path, retry_err)
+            async with self.request(
+                "POST", path, json=json, timeout=aiohttp.ClientTimeout(total=timeout)
+            ) as response:
+                response.raise_for_status()
         except (aiohttp.ClientError, TimeoutError) as err:
             self._fail(path, err)
-
-    async def _post_once(self, path: str, json: dict | None, timeout: float) -> None:
-        async with self._session.post(
-            f"{self._url}{path}",
-            json=json,
-            headers=await self.headers(),
-            timeout=aiohttp.ClientTimeout(total=timeout),
-        ) as response:
-            response.raise_for_status()
 
     def _fail(self, path: str, err: aiohttp.ClientError | TimeoutError) -> NoReturn:
         # The raw error goes to the log only; the user sees a translated text.

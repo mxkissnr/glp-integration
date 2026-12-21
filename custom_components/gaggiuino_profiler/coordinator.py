@@ -103,6 +103,9 @@ class GlpDataCoordinator(DataUpdateCoordinator):
         self._url     = url.rstrip("/")
         self.auth     = auth or GlpAuth(session, url)
         self._last_shot_id: int | None = None
+        # Start time of the newest shot seen so far. A shot that is not newer is
+        # an old one coming back (restore, trash), not a completed one.
+        self._newest_shot_at: datetime | None = None
         # #340: payload of the most recently detected new shot, plus a counter
         # that increments with every one of them. The `shot` event entity
         # mirrors the bus event below by watching the counter, so it fires
@@ -312,7 +315,11 @@ class GlpDataCoordinator(DataUpdateCoordinator):
             if new_shot_id is not None and previous_shot_id is not None
             else current_shot_id != self._last_shot_id
         )
-        if current_shot_id and shot_id_increased and self._last_shot_id is not None:
+        shot_at = _parse_ts(last.get("timestamp"))
+        is_newer = shot_at is None or self._newest_shot_at is None or shot_at > self._newest_shot_at
+        # Before the first poll nothing is known, so nothing counts as new.
+        polled_before = self._last_shot_id is not None or self._newest_shot_at is not None
+        if current_shot_id and shot_id_increased and polled_before and is_newer:
             payload = {
                 "shot_id":      current_shot_id,
                 "profile":      data["last_shot_profile"],
@@ -330,6 +337,12 @@ class GlpDataCoordinator(DataUpdateCoordinator):
             self.hass.bus.async_fire(f"{DOMAIN}_shot_completed", dict(payload))
 
         self._last_shot_id = current_shot_id
+        if shot_at is None and self._newest_shot_at is None and not current_shot_id:
+            # No shots yet: the first one starts from about now on. The margin
+            # covers a shot that is running during this poll.
+            shot_at = dt_util.utcnow() - timedelta(minutes=5)
+        if shot_at is not None and is_newer:
+            self._newest_shot_at = shot_at
 
         for task in ("descaling", "backflush", "grouphead", "gaskets", "waterfilter"):
             data[f"maint_{task}"] = _effective_maint(maintenance.get(task) or {})
