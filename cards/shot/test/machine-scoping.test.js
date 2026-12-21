@@ -193,3 +193,28 @@ test('the default machine by name or id, and an unknown name, still resolve as b
     assert.equal(inst._resolvePrefix(), P, String(machine));
   }
 });
+
+// The app schedules ready-by for its default machine only.
+const OFF_STATES = { ...EXTRA_STATES, 'switch.default': { state: 'off' }, 'switch.office': { state: 'off' } };
+
+test('ready-by on a card with a machine name sends no machine, which the action would reject', () => {
+  window.localStorage.clear();
+  const card = renderCard({ machine: 'Gaggiuino' }, { language: 'en', states: OFF_STATES });
+  const calls = [];
+  card._callService = (...args) => { calls.push(args); };
+  const input = card.shadowRoot.getElementById('glp-readyby-input');
+  assert.ok(input);
+  input.value = '07:30';
+  card.shadowRoot.querySelector('[data-action="set-ready-by"]').dispatchEvent(new window.Event('click', { bubbles: true }));
+  clearTimeout(card._pendingReadyByTimer);
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(Object.keys(calls[0][2]), ['target_time']);
+});
+
+test('a card for an additional machine offers no ready-by, it would schedule the default machine', () => {
+  window.localStorage.clear();
+  const card = renderCard({ machine: 'Office', switch_entity: 'switch.office' }, { language: 'en', states: OFF_STATES });
+  assert.ok(powerButton(card));
+  assert.ok(!card.shadowRoot.querySelector('[data-action="set-ready-by"]'));
+});

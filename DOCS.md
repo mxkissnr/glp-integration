@@ -114,7 +114,7 @@ A theme set in the app (Settings → Machines) is read live from the `machines` 
 
 - Machine status dot (online / error / brewing) and the time since the last sync
 - Preheat progress bar with a countdown and a "Ready to brew" badge once warm; on a GaggiMate, standby is shown as off
-- "Ready by" preheat scheduler while the machine is off — a native time picker with Set and Cancel, a live countdown of when the machine switches on, and the scheduled target time; a time already passed today is scheduled for tomorrow. It calls the `gaggiuino_profiler.set_ready_by` service
+- "Ready by" preheat scheduler while the machine is off — a native time picker with Set and Cancel, a live countdown of when the machine switches on, and the scheduled target time; a time already passed today is scheduled for tomorrow. It calls the `gaggiuino_profiler.set_ready_by` service. A card for an additional machine does not show it, because the app schedules only its default machine
 - Shot navigation — arrows and up to ten dot indicators for the recent shots in the `machine_status` sensor's `recent_shots` attribute, plus swipe left/right on touch devices; resets to the newest shot when a new one arrives
 - Shot chart — pressure and flow on the left axis, boiler temperature and weight on the right axis, with a legend of the peak and final values, for the displayed shot and for the running shot
 - Live machine tiles while the machine is on — boiler temperature with its target (highlighted while heating), live pressure and live scale weight; during a shot the same values as mini-stats
