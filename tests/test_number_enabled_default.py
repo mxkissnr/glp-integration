@@ -5,7 +5,9 @@ keeps it enabled -- both paths are covered here.
 """
 from __future__ import annotations
 
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from custom_components.gaggiuino_profiler.number import NUMBERS
@@ -33,7 +35,9 @@ def test_exactly_the_six_technical_descriptions_are_disabled_by_default() -> Non
     assert disabled == DISABLED_KEYS
 
 
-async def test_fresh_install_registers_the_six_disabled(hass, strict_aioclient_mock) -> None:
+async def test_fresh_install_registers_the_six_disabled(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock)
     registry = er.async_get(hass)
 
@@ -50,7 +54,9 @@ async def test_fresh_install_registers_the_six_disabled(hass, strict_aioclient_m
         assert hass.states.get(entity_id) is not None, key
 
 
-async def test_existing_install_keeps_the_six_enabled(hass, strict_aioclient_mock) -> None:
+async def test_existing_install_keeps_the_six_enabled(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock, enable=tuple(sorted(DISABLED_KEYS)))
     registry = er.async_get(hass)
 

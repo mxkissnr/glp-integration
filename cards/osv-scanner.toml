@@ -1,10 +1,14 @@
 # Accepted findings for the daily security scan (osv-scanner reads this file
 # because it sits next to cards/package-lock.json).
 #
-# Both entries come only through c8 -> test-exclude 8.0.0, the latest release,
+# All entries come only through c8 -> test-exclude 8.0.0, the latest release,
 # which still pins glob ^13 and minimatch ^10. They are dev-only: the coverage
 # run matches our own fixed patterns and nothing ships to users. Drop an entry
 # once test-exclude moves to glob 14 / minimatch 11, or when it expires.
+#
+# minimatch is only transitive here (eslint ^11.0.5, c8/test-exclude ^10.2.2),
+# so cards/package.json declares no minimatch or glob and needs no change: the
+# bump lives in cards/package-lock.json alone, keeping both ranges satisfied.
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
@@ -15,3 +19,18 @@ reason = "minimatch 10 via c8/test-exclude (dev-only coverage tooling, no upstre
 id = "GHSA-3g3m-2fjr-6pw4"
 ignoreUntil = 2027-02-22T00:00:00Z
 reason = "glob 13 via c8/test-exclude (dev-only coverage tooling, no upstream fix yet)"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-02-22T00:00:00Z
+reason = "glob 13 via c8/test-exclude (dev-only coverage tooling, no upstream fix yet)"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-02-22T00:00:00Z
+reason = "glob 13 via c8/test-exclude (dev-only coverage tooling, no upstream fix yet)"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-02-22T00:00:00Z
+reason = "minimatch 10 via c8/test-exclude (dev-only coverage tooling, no upstream fix yet)"

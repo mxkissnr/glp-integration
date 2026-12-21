@@ -13,12 +13,15 @@ may move an unreachable entry to the discovered address.
 """
 import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
 import pytest
 from homeassistant.config_entries import SOURCE_HASSIO, ConfigEntryState
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.config_flow import GlpConfigFlow, _app_name
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -39,13 +42,13 @@ ANNOUNCED_DEV_HOST = "5822a3e5-gaggiuino-local-profiler-dev"
 COMPONENT_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "gaggiuino_profiler"
 
 
-def _host_of(call) -> str | None:
+def _host_of(call: tuple[Any, ...]) -> str | None:
     """The host of a recorded aioclient_mock call, whatever its URL type."""
     host = getattr(call[1], "host", None)
     return host if host else urlparse(str(call[1])).hostname
 
 
-def _headers_of(call) -> dict:
+def _headers_of(call: tuple[Any, ...]) -> dict:
     return call[3] or {}
 
 
@@ -58,7 +61,7 @@ def _discovery(config: dict, uuid: str = "abc123", name: str = STABLE_NAME) -> H
     )
 
 
-async def _start(hass, config: dict, name: str = STABLE_NAME):
+async def _start(hass: HomeAssistant, config: dict, name: str = STABLE_NAME):
     return await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": SOURCE_HASSIO},
@@ -67,7 +70,7 @@ async def _start(hass, config: dict, name: str = STABLE_NAME):
 
 
 async def test_discovery_asks_for_confirmation_then_creates_entry(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL)
 
@@ -85,7 +88,7 @@ async def test_discovery_asks_for_confirmation_then_creates_entry(
     assert result2["result"].unique_id == URL
 
 
-async def test_second_discovery_of_same_url_aborts(hass, aioclient_mock) -> None:
+async def test_second_discovery_of_same_url_aborts(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     MockConfigEntry(domain=DOMAIN, data={"url": URL}, unique_id=URL).add_to_hass(hass)
     aioclient_mock.get(f"{URL}/api/status", json={"ok": True})
 
@@ -97,7 +100,7 @@ async def test_second_discovery_of_same_url_aborts(hass, aioclient_mock) -> None
 
 
 async def test_new_port_for_same_host_updates_existing_entry(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """The app's host port is not stable across restarts: a second discovery
     for a known host rewrites the entry instead of adding a duplicate."""
@@ -137,9 +140,8 @@ async def test_new_port_for_same_host_updates_existing_entry(
         {"host": "[::1]", "port": 8099},
     ],
 )
-async def test_malformed_payload_aborts_without_a_network_call(
-    hass, aioclient_mock, config
-) -> None:
+@pytest.mark.usefixtures("aioclient_mock")
+async def test_malformed_payload_aborts_without_a_network_call(hass: HomeAssistant, config: dict[str, Any]) -> None:
     result = await _start(hass, config)
 
     assert result["type"] == "abort"
@@ -147,7 +149,7 @@ async def test_malformed_payload_aborts_without_a_network_call(
     assert hass.config_entries.async_entries(DOMAIN) == []
 
 
-async def test_unreachable_app_aborts_cannot_connect(hass, aioclient_mock) -> None:
+async def test_unreachable_app_aborts_cannot_connect(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     aioclient_mock.get(f"{URL}/api/status", status=500)
 
     result = await _start(hass, {"host": HOST, "port": 8099})
@@ -157,7 +159,9 @@ async def test_unreachable_app_aborts_cannot_connect(hass, aioclient_mock) -> No
     assert hass.config_entries.async_entries(DOMAIN) == []
 
 
-async def test_entry_from_user_flow_makes_discovery_abort(hass, aioclient_mock) -> None:
+async def test_entry_from_user_flow_makes_discovery_abort(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """A manually configured entry for the same address is not duplicated."""
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -172,7 +176,7 @@ async def test_entry_from_user_flow_makes_discovery_abort(hass, aioclient_mock) 
 
 @pytest.mark.parametrize("entry_url", [LOCAL_URL, IP_URL])
 async def test_same_install_id_on_another_address_aborts(
-    hass, aioclient_mock, entry_url
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, entry_url: str
 ) -> None:
     """#363: the app setup under localhost or an IP is not offered again when
     discovery announces the container hostname for the same install."""
@@ -191,7 +195,9 @@ async def test_same_install_id_on_another_address_aborts(
     assert hass.config_entries.flow.async_progress() == []
 
 
-async def test_options_url_with_same_install_id_aborts(hass, aioclient_mock) -> None:
+async def test_options_url_with_same_install_id_aborts(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """The URL an entry really uses can come from its options; that is the one
     compared, and the stale data URL is never contacted."""
     entry = MockConfigEntry(
@@ -209,7 +215,7 @@ async def test_options_url_with_same_install_id_aborts(hass, aioclient_mock) -> 
 
 
 async def test_a_different_install_id_is_offered_as_a_second_app(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """The DEV build listens on the same container port but has its own
     database, so it is offered separately (and stores its own id)."""
@@ -240,7 +246,7 @@ async def test_a_different_install_id_is_offered_as_a_second_app(
 
 
 async def test_unreachable_entry_without_stored_id_is_not_touched(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     entry = MockConfigEntry(domain=DOMAIN, data={"url": LOCAL_URL}, unique_id=LOCAL_URL)
     entry.add_to_hass(hass)
@@ -256,7 +262,7 @@ async def test_unreachable_entry_without_stored_id_is_not_touched(
 
 
 async def test_unreachable_entry_with_stored_id_is_moved_to_the_discovered_url(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """The app under a new address is the entry we already had: move it there
     instead of adding a second one."""
@@ -281,7 +287,7 @@ async def test_unreachable_entry_with_stored_id_is_moved_to_the_discovered_url(
 
 
 async def test_stored_id_does_not_win_over_a_live_entry_with_another_id(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """A stored id can be out of date after the app's database was recreated."""
     entry = MockConfigEntry(
@@ -302,7 +308,7 @@ async def test_stored_id_does_not_win_over_a_live_entry_with_another_id(
 
 
 async def test_live_entry_wins_over_a_dead_duplicate_with_a_stored_id(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     """A dead duplicate must not be moved when another entry answers."""
     dead = MockConfigEntry(
@@ -329,7 +335,7 @@ async def test_live_entry_wins_over_a_dead_duplicate_with_a_stored_id(
 
 @pytest.mark.parametrize("bad_id", [123, "", "{}", "not-a-uuid"])
 async def test_malformed_discovered_id_skips_the_id_comparison(
-    hass, aioclient_mock, bad_id
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, bad_id: int | str
 ) -> None:
     """The entry URL is deliberately unmocked: touching it would fail the
     strict unmocked-request guard, so this also proves no id comparison ran."""
@@ -344,7 +350,9 @@ async def test_malformed_discovered_id_skips_the_id_comparison(
     assert entry.data["url"] == IP_URL
 
 
-async def test_redirected_status_aborts_cannot_connect(hass, aioclient_mock) -> None:
+async def test_redirected_status_aborts_cannot_connect(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(f"{URL}/api/status", status=302)
 
     result = await _start(hass, {"host": HOST, "port": 8099})
@@ -354,7 +362,9 @@ async def test_redirected_status_aborts_cannot_connect(hass, aioclient_mock) -> 
     assert hass.config_entries.async_entries(DOMAIN) == []
 
 
-async def test_non_json_status_body_aborts_cannot_connect(hass, aioclient_mock) -> None:
+async def test_non_json_status_body_aborts_cannot_connect(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(f"{URL}/api/status", text="<html>not the app</html>")
 
     result = await _start(hass, {"host": HOST, "port": 8099})
@@ -364,7 +374,7 @@ async def test_non_json_status_body_aborts_cannot_connect(hass, aioclient_mock) 
     assert hass.config_entries.async_entries(DOMAIN) == []
 
 
-async def test_discovery_probes_send_no_token(hass, aioclient_mock) -> None:
+async def test_discovery_probes_send_no_token(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """The announced host is untrusted, so the probes must not carry the
     token that belongs to the configured app."""
     mock_all_coordinator_endpoints(
@@ -391,7 +401,9 @@ async def test_discovery_probes_send_no_token(hass, aioclient_mock) -> None:
     assert not any(str(call[1]).endswith("/api/token") for call in calls)
 
 
-async def test_move_refetches_the_token_from_the_new_host(hass, aioclient_mock) -> None:
+async def test_move_refetches_the_token_from_the_new_host(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     """After the move the entry reloads with a fresh GlpAuth, so the token the
     old host issued never reaches the new one."""
     mock_all_coordinator_endpoints(
@@ -426,7 +438,7 @@ async def test_move_refetches_the_token_from_the_new_host(hass, aioclient_mock) 
             assert _headers_of(call).get("X-GLP-Token") != "old-token"
 
 
-async def test_setup_stores_the_install_id(hass, aioclient_mock) -> None:
+async def test_setup_stores_the_install_id(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """Written before the update listener is added, so it causes no reload."""
     mock_all_coordinator_endpoints(aioclient_mock, URL, status={"installId": PROD_ID})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL}, unique_id=URL)
@@ -441,7 +453,7 @@ async def test_setup_stores_the_install_id(hass, aioclient_mock) -> None:
     assert len(token_calls) == 1
 
 
-async def test_setup_replaces_a_changed_install_id(hass, aioclient_mock) -> None:
+async def test_setup_replaces_a_changed_install_id(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL, status={"installId": PROD_ID})
     entry = MockConfigEntry(
         domain=DOMAIN, data={"url": URL, "install_id": DEV_ID}, unique_id=URL
@@ -455,7 +467,7 @@ async def test_setup_replaces_a_changed_install_id(hass, aioclient_mock) -> None
 
 
 async def test_setup_keeps_the_stored_install_id_when_status_has_none(
-    hass, aioclient_mock
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL)
     entry = MockConfigEntry(
@@ -474,7 +486,7 @@ def test_install_id_is_redacted_in_diagnostics() -> None:
 
 
 @pytest.mark.parametrize("language", ["de", "en", "es", "fr", "it", "nl"])
-def test_confirm_text_has_the_name_and_the_address(language) -> None:
+def test_confirm_text_has_the_name_and_the_address(language: str) -> None:
     translations = json.loads((COMPONENT_DIR / "translations" / f"{language}.json").read_text(encoding="utf-8"))
     description = translations["config"]["step"]["hassio_confirm"]["description"]
     assert "{name}" in description
@@ -484,7 +496,9 @@ def test_confirm_text_has_the_name_and_the_address(language) -> None:
 
 
 @pytest.mark.parametrize(("name", "host"), [(STABLE_NAME, HOST), (DEV_NAME, ANNOUNCED_DEV_HOST)])
-async def test_card_dialog_and_entry_use_the_app_name(hass, aioclient_mock, name, host) -> None:
+async def test_card_dialog_and_entry_use_the_app_name(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, name: str, host: str
+) -> None:
     url = f"http://{host}:8099"
     mock_all_coordinator_endpoints(aioclient_mock, url)
 
@@ -504,7 +518,9 @@ async def test_card_dialog_and_entry_use_the_app_name(hass, aioclient_mock, name
 
 
 @pytest.mark.parametrize("name", ["", "   ", "\n\t", "\u202e", "<>[]`"])
-async def test_empty_name_falls_back_to_glp(hass, aioclient_mock, name) -> None:
+async def test_empty_name_falls_back_to_glp(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, name: str
+) -> None:
     mock_all_coordinator_endpoints(aioclient_mock, URL)
 
     result = await _start(hass, {"host": HOST, "port": 8099}, name=name)
@@ -534,14 +550,16 @@ async def test_empty_name_falls_back_to_glp(hass, aioclient_mock, name) -> None:
         (None, "GLP"),
     ],
 )
-def test_announced_name_is_treated_as_untrusted_text(announced, expected) -> None:
+def test_announced_name_is_treated_as_untrusted_text(announced: str | None, expected: str) -> None:
     assert _app_name(announced) == expected
 
 
 @pytest.mark.parametrize(
     ("context_name", "expected"), [(DEV_NAME, DEV_NAME), (None, "GLP")]
 )
-async def test_confirm_works_from_the_context_alone(hass, context_name, expected) -> None:
+async def test_confirm_works_from_the_context_alone(
+    hass: HomeAssistant, context_name: str | None, expected: str
+) -> None:
     """A restored flow is a new handler with only the stored context. None is
     a context written before the name was stored."""
     flow = GlpConfigFlow()
@@ -564,7 +582,7 @@ async def test_confirm_works_from_the_context_alone(hass, context_name, expected
     assert created["data"] == {"url": DEV_URL}
 
 
-async def test_moving_an_entry_keeps_its_title(hass, aioclient_mock) -> None:
+async def test_moving_an_entry_keeps_its_title(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="GLP (localhost:8099)",

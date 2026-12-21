@@ -18,7 +18,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
-from .const import ADDON_SLUG, CONF_SCAN_INTERVAL, DEFAULT_URL, DOMAIN, SCAN_INTERVAL_SECONDS
+from .auth import GLP_READ_ERRORS
+from .const import ADDON_SLUG, DEFAULT_URL, DOMAIN
 from .coordinator import CONF_INSTALL_ID, install_id_from_status
 
 _SUPERVISOR_URL = "http://supervisor"
@@ -32,21 +33,35 @@ def _matches_addon_slug(slug: str) -> bool:
     return slug == ADDON_SLUG or slug.endswith(f"_{ADDON_SLUG}")
 
 
+async def _supervisor_data(
+    session: aiohttp.ClientSession, path: str, headers: dict[str, str], timeout: aiohttp.ClientTimeout
+) -> dict | None:
+    """GET a Supervisor API path and return its `data` object, None on any failure."""
+    try:
+        async with session.get(f"{_SUPERVISOR_URL}{path}", headers=headers, timeout=timeout) as r:
+            if r.status >= 400:
+                return None
+            body = await r.json()
+    except GLP_READ_ERRORS:
+        return None
+    data = body.get("data") if isinstance(body, dict) else None
+    return data if isinstance(data, dict) else None
+
+
 async def _resolve_addon_slug(
     session: aiohttp.ClientSession, headers: dict[str, str], timeout: aiohttp.ClientTimeout
 ) -> str | None:
     """Find the real Supervisor-visible slug for the GLP add-on by listing
     all installed add-ons and matching on slug suffix (see #78)."""
-    async with session.get(
-        f"{_SUPERVISOR_URL}/addons", headers=headers, timeout=timeout
-    ) as r:
-        if r.status >= 400:
-            return None
-        addons = (await r.json()).get("data", {}).get("addons", [])
-    return next(
-        (a["slug"] for a in addons if _matches_addon_slug(a.get("slug", ""))),
-        None,
-    )
+    data = await _supervisor_data(session, "/addons", headers, timeout)
+    addons = data.get("addons") if data else None
+    if not isinstance(addons, list):
+        return None
+    for addon in addons:
+        slug = addon.get("slug") if isinstance(addon, dict) else None
+        if isinstance(slug, str) and _matches_addon_slug(slug):
+            return slug
+    return None
 
 
 async def _supervisor_port(session: aiohttp.ClientSession) -> int | None:
@@ -61,32 +76,23 @@ async def _supervisor_port(session: aiohttp.ClientSession) -> int | None:
         return None
     headers = {"Authorization": f"Bearer {token}"}
     timeout = aiohttp.ClientTimeout(total=5)
-    try:
-        slug = await _resolve_addon_slug(session, headers, timeout)
-        if slug is None:
-            return None
-        async with session.get(
-            f"{_SUPERVISOR_URL}/addons/{slug}/info",
-            headers=headers,
-            timeout=timeout,
-        ) as r:
-            if r.status >= 400:
-                return None
-            data = (await r.json()).get("data", {})
-            network = data.get("network") or {}
-            # network = {"8099/tcp": <host_port_int_or_null>, ...}
-            return next(
-                (v for v in network.values() if isinstance(v, int)),
-                None,
-            )
-    except Exception:
+    slug = await _resolve_addon_slug(session, headers, timeout)
+    if slug is None:
         return None
+    data = await _supervisor_data(session, f"/addons/{slug}/info", headers, timeout)
+    network = data.get("network") if data else None
+    if not isinstance(network, dict):
+        return None
+    # network = {"8099/tcp": <host_port_int_or_null>, ...}
+    return next((v for v in network.values() if isinstance(v, int)), None)
 
 
 def _container_port(info: dict) -> int | None:
     """Parse the container-side port out of the add-on info's `network`
     dict (keys look like `"8099/tcp"`), rather than hardcoding 8099."""
-    network = info.get("network") or {}
+    network = info.get("network")
+    if not isinstance(network, dict):
+        return None
     for key in network:
         port_str = key.split("/", 1)[0]
         if port_str.isdigit():
@@ -121,17 +127,11 @@ async def _auto_discover_internal_url(session: aiohttp.ClientSession) -> str | N
         return None
     headers = {"Authorization": f"Bearer {token}"}
     timeout = aiohttp.ClientTimeout(total=5)
-    try:
-        slug = await _resolve_addon_slug(session, headers, timeout)
-        if slug is None:
-            return None
-        async with session.get(
-            f"{_SUPERVISOR_URL}/addons/{slug}/info", headers=headers, timeout=timeout
-        ) as r:
-            if r.status >= 400:
-                return None
-            info = (await r.json()).get("data", {})
-    except Exception:
+    slug = await _resolve_addon_slug(session, headers, timeout)
+    if slug is None:
+        return None
+    info = await _supervisor_data(session, f"/addons/{slug}/info", headers, timeout)
+    if info is None:
         return None
 
     port = _container_port(info)
@@ -145,7 +145,7 @@ async def _auto_discover_internal_url(session: aiohttp.ClientSession) -> str | N
         ) as r:
             if r.status >= 400:
                 return None
-    except Exception:
+    except GLP_READ_ERRORS:
         return None
 
     return candidate
@@ -177,7 +177,7 @@ async def _probe_status(
             f"{url}/api/status", timeout=aiohttp.ClientTimeout(total=timeout_s)
         ) as r:
             r.raise_for_status()
-    except Exception:
+    except GLP_READ_ERRORS:
         return False
     return True
 
@@ -199,7 +199,7 @@ async def _read_status(
             if r.status != 200:
                 return None
             body = await r.json(content_type=None)
-    except Exception:
+    except GLP_READ_ERRORS:
         return None
     return body if isinstance(body, dict) else None
 
@@ -293,14 +293,8 @@ class GlpConfigFlow(ConfigFlow, domain=DOMAIN):
             if urlparse(url).scheme not in ("http", "https"):
                 errors["url"] = "invalid_url"
             else:
-                try:
-                    session = async_get_clientsession(self.hass)
-                    async with session.get(
-                        f"{url}/api/status",
-                        timeout=aiohttp.ClientTimeout(total=10),
-                    ) as r:
-                        r.raise_for_status()
-                except Exception:
+                session = async_get_clientsession(self.hass)
+                if not await _probe_status(session, url, 10):
                     errors["url"] = "cannot_connect"
                 else:
                     await self.async_set_unique_id(url)
@@ -423,19 +417,15 @@ class GlpConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return GlpOptionsFlow(config_entry)
+        return GlpOptionsFlow()
 
 
 class GlpOptionsFlow(OptionsFlow):
-    def __init__(self, entry: ConfigEntry) -> None:
-        self._entry = entry
-
     async def async_step_init(
         self, user_input: dict | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        current_interval = self._entry.options.get(CONF_SCAN_INTERVAL, SCAN_INTERVAL_SECONDS)
-        current_url = self._entry.options.get("url") or self._entry.data.get("url", DEFAULT_URL)
+        current_url = self.config_entry.options.get("url") or self.config_entry.data.get("url", DEFAULT_URL)
 
         if user_input is not None:
             url = user_input["url"].rstrip("/")
@@ -454,8 +444,5 @@ class GlpOptionsFlow(OptionsFlow):
             errors=errors,
             data_schema=vol.Schema({
                 vol.Required("url", default=current_url): str,
-                vol.Required(CONF_SCAN_INTERVAL, default=current_interval): vol.All(
-                    int, vol.Range(min=10, max=300)
-                ),
             }),
         )

@@ -6,8 +6,10 @@ per new shot and never for a shot that was already known when the entity
 started (first refresh, or an HA restart).
 """
 import pytest
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -27,7 +29,7 @@ def _shot(shot_id: int, dose: float | None = None, weight: list | None = None) -
     return {"id": shot_id, "annotation": annotation, "datapoints": datapoints}
 
 
-async def _setup(hass, aioclient_mock, shots: list):
+async def _setup(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, shots: list):
     mock_all_coordinator_endpoints(aioclient_mock, URL, shots=shots)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -36,14 +38,14 @@ async def _setup(hass, aioclient_mock, shots: list):
     return entry
 
 
-async def _poll(hass, aioclient_mock, entry, shots: list) -> None:
+async def _poll(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, entry: MockConfigEntry, shots: list) -> None:
     aioclient_mock.clear_requests()
     mock_all_coordinator_endpoints(aioclient_mock, URL, shots=shots)
     await entry.runtime_data.data.async_refresh()
     await hass.async_block_till_done()
 
 
-def _watch_entity_events(hass) -> list:
+def _watch_entity_events(hass: HomeAssistant) -> list:
     """Every state change of the event entity that carries a new event_type.
 
     A coordinator refresh with an unchanged shot writes the same state and
@@ -52,7 +54,7 @@ def _watch_entity_events(hass) -> list:
     """
     fired: list = []
 
-    def _listener(event) -> None:
+    def _listener(event: Event) -> None:
         data = event.data
         if data["entity_id"] != ENTITY_ID or data["new_state"] is None:
             return
@@ -63,14 +65,16 @@ def _watch_entity_events(hass) -> list:
     return fired
 
 
-async def test_first_poll_fires_nothing(hass, strict_aioclient_mock) -> None:
+async def test_first_poll_fires_nothing(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     fired = _watch_entity_events(hass)
     await _setup(hass, strict_aioclient_mock, [_shot(1, dose=18, weight=[360])])
     assert fired == []
     assert hass.states.get(ENTITY_ID).attributes.get("event_type") is None
 
 
-async def test_new_shot_fires_exactly_one_event_with_the_payload(hass, strict_aioclient_mock) -> None:
+async def test_new_shot_fires_exactly_one_event_with_the_payload(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     fired = _watch_entity_events(hass)
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, dose=18, weight=[360])])
 
@@ -85,7 +89,9 @@ async def test_new_shot_fires_exactly_one_event_with_the_payload(hass, strict_ai
     assert state.attributes["ratio"] == 2.0
 
 
-async def test_same_shot_on_a_later_poll_does_not_fire_again(hass, strict_aioclient_mock) -> None:
+async def test_same_shot_on_a_later_poll_does_not_fire_again(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     fired = _watch_entity_events(hass)
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, dose=18)])
 
@@ -97,7 +103,9 @@ async def test_same_shot_on_a_later_poll_does_not_fire_again(hass, strict_aiocli
     assert len(fired) == 1
 
 
-async def test_bus_event_still_fires_alongside_the_entity(hass, strict_aioclient_mock) -> None:
+async def test_bus_event_still_fires_alongside_the_entity(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     bus_events: list[dict] = []
     hass.bus.async_listen(f"{DOMAIN}_shot_completed", lambda event: bus_events.append(event.data))
     fired = _watch_entity_events(hass)
@@ -110,7 +118,9 @@ async def test_bus_event_still_fires_alongside_the_entity(hass, strict_aioclient
     assert len(fired) == 1
 
 
-async def test_entity_is_registered_under_the_pinned_id(hass, strict_aioclient_mock) -> None:
+async def test_entity_is_registered_under_the_pinned_id(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup(hass, strict_aioclient_mock, [_shot(1)])
     state = hass.states.get(ENTITY_ID)
     assert state is not None
@@ -118,7 +128,9 @@ async def test_entity_is_registered_under_the_pinned_id(hass, strict_aioclient_m
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_entity_sits_on_the_shots_child_device(hass, strict_aioclient_mock) -> None:
+async def test_entity_sits_on_the_shots_child_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1)])
 
     item = er.async_get(hass).async_get(ENTITY_ID)

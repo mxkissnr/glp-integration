@@ -8,6 +8,7 @@ which is still the only update signal available on non-Supervisor (plain
 Docker) installs — self-install was never possible there either (GLP's
 /api/update always returned 503 outside HA). See mxkissnr/gaggiuino-local-
 profiler#516 and this repo's #54."""
+from typing import Any
 from unittest.mock import MagicMock
 
 from homeassistant.components.update import UpdateEntityFeature
@@ -31,7 +32,7 @@ _DEFAULT_DATA = {
 _UNSET = object()
 
 
-def _make_update_entity(data=_UNSET):
+def _make_update_entity(data: Any = _UNSET):
     coordinator = MagicMock()
     coordinator.data = _DEFAULT_DATA if data is _UNSET else data
     entity = GlpUpdateEntity(coordinator, _make_entry())

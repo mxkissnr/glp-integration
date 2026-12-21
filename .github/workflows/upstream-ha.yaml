@@ -1,0 +1,66 @@
+name: Upstream Home Assistant watch
+
+# Opens one issue per Home Assistant month (label `upstream-ha`, #426) at the
+# first beta, so the integration, the cards and the GLP app are checked against
+# it before users update. HA ships on the first Wednesday of the month; betas
+# start the week before. If only the stable release is seen, the issue is
+# opened for it. No state file: an issue (any state) with the same title means
+# that month was reported, so every run is idempotent.
+
+on:
+  schedule:
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: upstream-ha
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  LABEL: upstream-ha
+
+jobs:
+  watch:
+    # Forks and mirrors would open issues against themselves.
+    if: github.repository == 'mxkissnr/glp-integration' && github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ensure label
+        run: gh label create "$LABEL" --color c5def5 --description "New Home Assistant release to check" --force
+
+      - name: Home Assistant beta or release
+        run: |
+          set -euo pipefail
+          up=home-assistant/core
+          tag=$(gh release list -R "$up" --limit 30 --json tagName -q '.[].tagName' \
+            | grep -E '^[0-9]{4}\.[0-9]{1,2}\.0(b[0-9]+)?$' | head -1 || true)
+          if [ -z "$tag" ]; then echo "No YYYY.M.0 or YYYY.M.0bN tag found"; exit 0; fi
+          ver=$(sed -E 's/^([0-9]{4}\.[0-9]{1,2})\..*$/\1/' <<<"$tag")
+          title="Home Assistant $ver"
+          if gh issue list --state all --label "$LABEL" --limit 200 --json title -q '.[].title' | grep -Fxq "$title"; then
+            echo "Already reported: $title"; exit 0
+          fi
+          case "$tag" in *b*) stage="beta $tag is out" ;; *) stage="$tag is released" ;; esac
+          {
+            echo "Home Assistant $stage: https://github.com/$up/releases/tag/$tag"
+            echo
+            echo "- Release notes: https://www.home-assistant.io/blog/categories/release-notes/"
+            echo "- Developer blog (breaking changes for custom integrations and frontend): https://developers.home-assistant.io/blog/"
+            echo
+            echo "## Checklist"
+            echo "- [ ] Read the breaking changes and the developer blog posts since the previous release for anything the integration uses (config entries, coordinators, entity platforms, services, repairs, diagnostics)"
+            echo "- [ ] Check frontend changes that affect the cards (Lovelace card API, ha-* elements, theming)"
+            echo "- [ ] Check Supervisor/app changes that affect the GLP app (ingress, app configuration, backups)"
+            echo "- [ ] Run the integration and the cards against $tag in the local HA container (acceptance step 8)"
+            echo "- [ ] Open a fix issue for every finding, or close this issue with a one-line result"
+            echo
+            echo "---"
+            echo "*Opened automatically by the upstream Home Assistant watch (\`.github/workflows/upstream-ha.yaml\`).*"
+          } > body.md
+          gh issue create --title "$title" --label "$LABEL" --body-file body.md

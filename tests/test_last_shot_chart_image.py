@@ -13,9 +13,11 @@ from datetime import UTC, datetime
 
 import pytest
 from homeassistant.components.image import async_get_image
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -38,17 +40,17 @@ def _state_of(shot_timestamp: int) -> str:
     return datetime.fromtimestamp(shot_timestamp, UTC).isoformat()
 
 
-def _mock_chart(aioclient_mock, shot_id: int, **kwargs) -> None:
+def _mock_chart(aioclient_mock: AiohttpClientMocker, shot_id: int, **kwargs) -> None:
     kwargs.setdefault("content", PNG)
     kwargs.setdefault("headers", {"Content-Type": "image/png"})
     aioclient_mock.get(f"{URL}/api/shots/{shot_id}/chart.png", **kwargs)
 
 
-def _chart_calls(aioclient_mock) -> list:
+def _chart_calls(aioclient_mock: AiohttpClientMocker) -> list:
     return [call for call in aioclient_mock.mock_calls if "/chart.png" in str(call[1])]
 
 
-async def _setup(hass, aioclient_mock, shots: list, **endpoints):
+async def _setup(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, shots: list, **endpoints):
     mock_all_coordinator_endpoints(aioclient_mock, URL, shots=shots, **endpoints)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -57,14 +59,18 @@ async def _setup(hass, aioclient_mock, shots: list, **endpoints):
     return entry
 
 
-async def _poll(hass, aioclient_mock, entry, shots: list, **endpoints) -> None:
+async def _poll(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, entry: MockConfigEntry, shots: list, **endpoints
+) -> None:
     aioclient_mock.clear_requests()
     mock_all_coordinator_endpoints(aioclient_mock, URL, shots=shots, **endpoints)
     await entry.runtime_data.data.async_refresh()
     await hass.async_block_till_done()
 
 
-async def test_entity_exists_with_the_pinned_id_and_the_last_shot_as_state(hass, strict_aioclient_mock) -> None:
+async def test_entity_exists_with_the_pinned_id_and_the_last_shot_as_state(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1), _shot(2, TS_2)])
 
     state = hass.states.get(ENTITY_ID)
@@ -77,14 +83,18 @@ async def test_entity_exists_with_the_pinned_id_and_the_last_shot_as_state(hass,
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_entity_sits_on_the_shots_child_device(hass, strict_aioclient_mock) -> None:
+async def test_entity_sits_on_the_shots_child_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
 
     item = er.async_get(hass).async_get(ENTITY_ID)
     assert item.device_id == _group_device(hass, entry, "shots").id
 
 
-async def test_setup_and_polling_never_request_the_chart(hass, strict_aioclient_mock) -> None:
+async def test_setup_and_polling_never_request_the_chart(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
     assert _chart_calls(strict_aioclient_mock) == []
 
@@ -92,7 +102,9 @@ async def test_setup_and_polling_never_request_the_chart(hass, strict_aioclient_
     assert _chart_calls(strict_aioclient_mock) == []
 
 
-async def test_async_get_image_returns_the_apps_png_and_caches_it(hass, strict_aioclient_mock) -> None:
+async def test_async_get_image_returns_the_apps_png_and_caches_it(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     _mock_chart(strict_aioclient_mock, 2)
     await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1), _shot(2, TS_2)])
 
@@ -110,7 +122,9 @@ async def test_async_get_image_returns_the_apps_png_and_caches_it(hass, strict_a
     assert len(_chart_calls(strict_aioclient_mock)) == 1
 
 
-async def test_state_moves_only_with_the_last_shot(hass, strict_aioclient_mock) -> None:
+async def test_state_moves_only_with_the_last_shot(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
     assert hass.states.get(ENTITY_ID).state == _state_of(TS_1)
 
@@ -125,7 +139,9 @@ async def test_state_moves_only_with_the_last_shot(hass, strict_aioclient_mock) 
     assert [call[1].path for call in _chart_calls(strict_aioclient_mock)] == ["/api/shots/2/chart.png"]
 
 
-async def test_404_makes_the_entity_unavailable_until_the_next_shot(hass, strict_aioclient_mock) -> None:
+async def test_404_makes_the_entity_unavailable_until_the_next_shot(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """An older app has no chart route; a deleted shot answers 404 as well."""
     _mock_chart(strict_aioclient_mock, 1, status=404)
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
@@ -148,7 +164,7 @@ async def test_404_makes_the_entity_unavailable_until_the_next_shot(hass, strict
 
 
 async def test_non_image_content_type_yields_no_picture_but_keeps_the_entity_available(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     _mock_chart(strict_aioclient_mock, 1, content=b"<html></html>", headers={"Content-Type": "text/html"})
     await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
@@ -159,7 +175,9 @@ async def test_non_image_content_type_yields_no_picture_but_keeps_the_entity_ava
     assert hass.states.get(ENTITY_ID).state == _state_of(TS_1)
 
 
-async def test_server_error_keeps_the_entity_available_and_is_retried(hass, strict_aioclient_mock) -> None:
+async def test_server_error_keeps_the_entity_available_and_is_retried(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     _mock_chart(strict_aioclient_mock, 1, status=500)
     await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
 
@@ -174,7 +192,7 @@ async def test_server_error_keeps_the_entity_available_and_is_retried(hass, stri
     assert image.content == PNG
 
 
-async def test_rejected_token_is_dropped(hass, strict_aioclient_mock) -> None:
+async def test_rejected_token_is_dropped(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     _mock_chart(strict_aioclient_mock, 1, status=401)
     entry = await _setup(hass, strict_aioclient_mock, [_shot(1, TS_1)])
 
@@ -184,7 +202,9 @@ async def test_rejected_token_is_dropped(hass, strict_aioclient_mock) -> None:
     assert entry.runtime_data.data.auth._cached_headers == {}
 
 
-async def test_no_shots_means_no_picture_and_no_request(hass, strict_aioclient_mock) -> None:
+async def test_no_shots_means_no_picture_and_no_request(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     await _setup(hass, strict_aioclient_mock, [])
 
     assert hass.states.get(ENTITY_ID).state == "unavailable"

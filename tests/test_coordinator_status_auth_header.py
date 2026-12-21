@@ -4,7 +4,9 @@ X-GLP-Token auth header like every other endpoint _async_update_data() calls
 response object (switch_entity, machineUrl, lastSyncError, ...), and
 switch_entity never reaches the machine_status sensor's attributes.
 """
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.coordinator import GlpDataCoordinator
 from tests.common import mock_all_coordinator_endpoints
@@ -12,7 +14,9 @@ from tests.common import mock_all_coordinator_endpoints
 URL = "http://glp.example.com"
 
 
-async def test_status_request_carries_auth_token_header(hass, aioclient_mock) -> None:
+async def test_status_request_carries_auth_token_header(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     mock_all_coordinator_endpoints(
         aioclient_mock, URL, status={"switchEntity": "switch.espresso_plug"}
     )

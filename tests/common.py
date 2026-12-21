@@ -1,13 +1,14 @@
 """Shared helpers for the integration test suite.
 
-Every coordinator swallows transport errors (`except Exception` in
-coordinator.py, settings_coordinator.py, machine_coordinator.py and
-live_coordinator.py), so a test that forgets to mock an endpoint still
-passes: aioclient_mock's assertion for the unmatched URL is swallowed and
-the coordinator silently falls back to its default. `record_unmatched_requests`
-makes those swallowed assertions visible, and `mock_all_coordinator_endpoints`
-registers the whole endpoint set the four coordinators poll on first refresh,
-so a full `async_setup_entry` needs a single call.
+The coordinators catch the transport errors they expect (`GLP_READ_ERRORS`,
+the live SSE loop also keeps one broad catch) and fall back to a default. An
+unmocked URL is a different story: aioclient_mock raises a plain
+`AssertionError`, so the request either fails the refresh or the setup and the
+test error rarely names the endpoint. `record_unmatched_requests` records
+those assertions so the teardown guard can name the missing mock, and
+`mock_all_coordinator_endpoints` registers the whole endpoint set the four
+coordinators poll on first refresh, so a full `async_setup_entry` needs a
+single call.
 """
 from __future__ import annotations
 
@@ -19,10 +20,15 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 SETTINGS_CATEGORIES = ("boiler", "display", "led", "scales", "system")
 
 COMPONENT_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "gaggiuino_profiler"
+
+# URL of the `mock_config_entry` fixture in conftest.py. Test files that use the
+# fixture mock their endpoints on the same address (their own `URL` constant).
+MOCK_URL = "http://glp.example.com"
 
 
 def load_icons() -> dict[str, Any]:
@@ -55,7 +61,7 @@ _FIXED_ENDPOINTS = (
 
 
 def mock_all_coordinator_endpoints(
-    aioclient_mock,
+    aioclient_mock: AiohttpClientMocker,
     url: str,
     *,
     status: Any = None,
@@ -155,7 +161,7 @@ def mock_all_coordinator_endpoints(
 
 
 @contextmanager
-def record_unmatched_requests(aioclient_mock) -> Iterator[list[str]]:
+def record_unmatched_requests(aioclient_mock: AiohttpClientMocker) -> Iterator[list[str]]:
     """Record every request aioclient_mock could not match.
 
     Yields the list of "METHOD url" strings; it fills up while the block runs.
@@ -166,7 +172,9 @@ def record_unmatched_requests(aioclient_mock) -> Iterator[list[str]]:
     mocker_class = type(aioclient_mock)
     original = mocker_class.match_request
 
-    async def recording_match_request(self, method, url, **kwargs):
+    # `self` carries a type only because ruff ANN001 reads a nested callback's
+    # first argument as a plain parameter.
+    async def recording_match_request(self: AiohttpClientMocker, method: str, url: Any, **kwargs):
         try:
             return await original(self, method, url, **kwargs)
         except AssertionError:

@@ -7,9 +7,12 @@ the non-sensitive values that make the file useful for troubleshooting come
 through untouched.
 """
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from custom_components.gaggiuino_profiler.diagnostics import (
@@ -23,7 +26,11 @@ REDACTED = "**REDACTED**"
 ENTRY_ID = "entry-1"
 
 
-async def _diagnostics(coordinator_data, entry_data=None, options=None):
+async def _diagnostics(
+    coordinator_data: dict[str, Any],
+    entry_data: dict[str, Any] | None = None,
+    options: dict[str, Any] | None = None,
+):
     """Call the real diagnostics handler with a real config entry."""
     hass = SimpleNamespace()
     entry = MockConfigEntry(
@@ -37,7 +44,7 @@ async def _diagnostics(coordinator_data, entry_data=None, options=None):
 
 
 @pytest.mark.parametrize("key", sorted(TO_REDACT))
-async def test_every_to_redact_key_is_redacted(key) -> None:
+async def test_every_to_redact_key_is_redacted(key: str) -> None:
     coordinator_data = {k: f"secret-{k}" for k in TO_REDACT if k != "url"}
     data = await _diagnostics(coordinator_data, entry_data={"url": "secret-url"})
 
@@ -101,7 +108,7 @@ async def test_non_sensitive_values_survive() -> None:
 
 
 async def test_real_entry_export_redacts_addresses_and_entity_ids(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     """End to end: the coordinator fills the export and the URL is hidden."""
     mock_all_coordinator_endpoints(

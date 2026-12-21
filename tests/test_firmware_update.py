@@ -3,6 +3,7 @@ profiler#620) -- unlike GlpUpdateEntity (app self-update, deliberately
 install-less, see test_update.py), this entity supports INSTALL by proxying
 to the machine's own OTA endpoint, so it needs its own async_install
 coverage."""
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -28,7 +29,7 @@ _DEFAULT_DATA = {
 _UNSET = object()
 
 
-def _make_entity(data=_UNSET):
+def _make_entity(data: Any = _UNSET):
     coordinator = MagicMock()
     coordinator.data = _DEFAULT_DATA if data is _UNSET else data
     coordinator.auth.post = AsyncMock()

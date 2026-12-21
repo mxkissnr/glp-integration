@@ -223,11 +223,10 @@ Detected from the language of the logged-in Home Assistant user, with the browse
 | Option | Default | Description |
 |---|---|---|
 | URL | *(URL entered above)* | URL of the GLP app |
-| Poll interval | `60` | Update interval in seconds (10–300) |
 
 ## Entities
 
-All sensors/entities update at the poll interval of their respective coordinator: the main coordinator (`coordinator.py`) every 60 seconds (configurable, see above), and the machine coordinator (`machine_coordinator.py`) every 5 seconds for live machine values. The live coordinator (`live_coordinator.py`, driving the `Brewing` sensor) is pushed live over the app's SSE stream (near-instant) since v1.30.0, falling back to a 2-second poll only while that stream is unavailable.
+All sensors/entities update at the poll interval of their respective coordinator: the main coordinator (`coordinator.py`) every 60 seconds (fixed, as Home Assistant requires for integrations), and the machine coordinator (`machine_coordinator.py`) every 5 seconds for live machine values. The live coordinator (`live_coordinator.py`, driving the `Brewing` sensor) is pushed live over the app's SSE stream (near-instant) since v1.30.0, falling back to a 2-second poll only while that stream is unavailable.
 
 ### Names and languages
 
@@ -283,7 +282,7 @@ With multi-machine mode enabled (app v2.0.0+), a `Reachable` binary sensor is ad
 
 On Home Assistant 2026.9 and newer that device is a child device of the Gaggiuino Local Profiler device, so the extra machine shows up nested under the main device instead of beside it. Device and entity ids are unchanged, and existing extra-machine devices are converted in place. Going back to v1.34.0 or older afterwards cannot add the additional machines' entities again (Home Assistant logs identifiers that overlap with those of the child device) until those devices are removed; upgrading again restores them. Going back to v1.34.x also leaves the empty Shots, Maintenance and Preheat child devices of the GLP device behind; they can be deleted. On older Home Assistant versions the extra machine stays a separate device linked to the main one.
 
-When a machine is deleted in the app, its device and entities disappear from Home Assistant at the next update — within the update interval, 60 s by default. A machine the app no longer lists can also be deleted by hand on its device page; the Gaggiuino Local Profiler device and its Shots, Maintenance and Preheat devices cannot.
+When a machine is deleted in the app, its device and entities disappear from Home Assistant at the next update — within the fixed update interval of 60 s. A machine the app no longer lists can also be deleted by hand on its device page; the Gaggiuino Local Profiler device and its Shots, Maintenance and Preheat devices cannot.
 
 The default machine's `Machine Status` sensor's `machines` attribute, and each additional machine's `Status` sensor (since v1.29.0), also expose a `theme` attribute — the accent color configured for that machine in the app's Settings → Machines, which the bundled Lovelace/Order cards read to color their header per machine.
 
@@ -397,11 +396,13 @@ Alongside the entities, the integration registers three HA services (`gaggiuino_
 
 | Service | Description |
 |---|---|
-| `backup` | Exports a full GLP backup (shots, annotations, coffee library, blocklist, trash) via `/api/backup` and writes it to `<config>/glp_backups/`. Fires `gaggiuino_profiler_backup_created` with the resulting file path afterward. |
+| `backup` | Exports a full GLP backup (shots, annotations, coffee library, blocklist, trash) via `/api/backup` and writes it to `<config>/glp_backups/`. Fires `gaggiuino_profiler_backup_created` with the resulting file path afterward. Admin only: a call from a non-admin user is rejected. |
 | `maintenance_done` | Marks a maintenance task (`task`: `descaling`, `backflush`, `grouphead`, `gaskets`, `waterfilter`, or `grinder_<id>`) as done and resets its timer. Used by the GLP Lovelace card. |
 | `set_ready_by` | Schedules the machine to be preheated and ready by a target time (`target_time`) via `/api/preheat/ready-by`. Omit `target_time` to cancel a scheduled ready-by. Fails if the app's preheat switch entity or HA token isn't configured. |
 
 All three services optionally accept a `machine` field (a machine id from the multi-machine registry) — it is sent as a `?machineId=<id>` query parameter. `maintenance_done` honours it: the task is marked done on that machine. `backup` and `set_ready_by` forward it too, but the app's `/api/backup` and `/api/preheat/ready-by` endpoints don't read it as of app v2.0.0, so those two always act on the default machine for now. Omit `machine` for the default machine.
+
+If an action fails (no loaded GLP entry, the app cannot be reached, the app rejects the request, or the backup file cannot be written), it reports an error in your Home Assistant language instead of doing nothing.
 
 ## HA event: `gaggiuino_profiler_shot_completed`
 

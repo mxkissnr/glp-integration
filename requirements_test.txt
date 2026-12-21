@@ -1,3 +1,6 @@
 pytest-homeassistant-custom-component==0.13.375
 pytest-cov==7.1.0
-home-assistant-frontend==20261028.8
+home-assistant-frontend==20261125.6
+# Installed by the Home Assistant bluetooth stack without a version cap. 10.x dropped
+# habluetooth.util.recover_adapter, which the pinned test plugin above patches in every test.
+habluetooth==9.0.0

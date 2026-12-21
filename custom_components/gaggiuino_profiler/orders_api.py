@@ -83,7 +83,7 @@ async def _proxy(request: Request, method: str, addon_path: str) -> Response:
         async with session.request(method, url, headers=headers, data=data, timeout=_TIMEOUT) as r:
             body = await r.read()
             return Response(status=r.status, body=body, content_type="application/json")
-    except Exception:
+    except (aiohttp.ClientError, TimeoutError):
         return Response(status=503, text="GLP add-on unreachable")
 
 

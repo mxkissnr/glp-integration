@@ -2,7 +2,19 @@
 
 ## [Unreleased]
 
+## [1.37.0] – 2026-12-21
+
+**Before you update**
+- The poll interval option is gone. The integration now always reads the GLP app every 60 seconds, as Home Assistant requires. An interval you set before is ignored.
+- Only administrators can run the backup action now, because it saves a full GLP export in your Home Assistant configuration folder. Automations that run on their own are not affected.
+
+**Changed**
+- When a machine control or the backup, maintenance or ready-by action fails, Home Assistant now tells you what went wrong in your language, for example that the GLP app cannot be reached.
+
 ## [1.36.2] – 2026-11-30
+
+**Security**
+- Releases are now immutable: once published, a release and the zip that HACS installs from it can no longer be changed or replaced.
 
 **Changed**
 - Updated the dependencies of the dashboard cards and the build tooling. Nothing changes in how the integration works.

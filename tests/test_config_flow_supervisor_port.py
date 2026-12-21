@@ -6,9 +6,13 @@ or an 8-char sha1 hash of the repo URL for a custom repository like GLP's).
 _supervisor_port() must resolve the real slug via GET /addons before it can
 read the port from GET /addons/<slug>/info.
 """
+from typing import Any
+
 import aiohttp
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.config_flow import _supervisor_port
 
@@ -46,11 +50,13 @@ _ADDON_INFO_RESPONSE = {
 
 
 @pytest.fixture(autouse=True)
-def _supervisor_token(monkeypatch):
+def _supervisor_token(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("SUPERVISOR_TOKEN", "test-token")
 
 
-async def test_resolves_real_slug_and_returns_port(hass, aioclient_mock) -> None:
+async def test_resolves_real_slug_and_returns_port(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(
         "http://supervisor/addons", json=_ADDONS_LIST_RESPONSE
     )
@@ -65,7 +71,9 @@ async def test_resolves_real_slug_and_returns_port(hass, aioclient_mock) -> None
     assert port == 8123
 
 
-async def test_no_matching_addon_returns_none(hass, aioclient_mock) -> None:
+async def test_no_matching_addon_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     addons_without_glp = {
         "result": "ok",
         "data": {
@@ -83,7 +91,9 @@ async def test_no_matching_addon_returns_none(hass, aioclient_mock) -> None:
     assert port is None
 
 
-async def test_supervisor_unreachable_returns_none(hass, aioclient_mock) -> None:
+async def test_supervisor_unreachable_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get(
         "http://supervisor/addons", exc=aiohttp.ClientConnectionError
     )
@@ -94,7 +104,9 @@ async def test_supervisor_unreachable_returns_none(hass, aioclient_mock) -> None
     assert port is None
 
 
-async def test_supervisor_list_error_status_returns_none(hass, aioclient_mock) -> None:
+async def test_supervisor_list_error_status_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
     aioclient_mock.get("http://supervisor/addons", status=500)
 
     session = async_get_clientsession(hass)
@@ -104,7 +116,7 @@ async def test_supervisor_list_error_status_returns_none(hass, aioclient_mock) -
 
 
 async def test_no_supervisor_token_returns_none_without_network_call(
-    hass, aioclient_mock, monkeypatch
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
 
@@ -113,3 +125,51 @@ async def test_no_supervisor_token_returns_none_without_network_call(
 
     assert port is None
     assert len(aioclient_mock.mock_calls) == 0
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"json": []},
+        {"json": {"data": []}},
+        {"json": {"data": {"addons": {}}}},
+        {"json": {"data": {"addons": [None, "x", {"slug": 5}]}}},
+        {"text": "not json"},
+        {"exc": TimeoutError()},
+    ],
+)
+async def test_malformed_addon_list_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    """A malformed /addons answer is a failure, not an exception."""
+    aioclient_mock.get("http://supervisor/addons", **response)
+
+    session = async_get_clientsession(hass)
+    port = await _supervisor_port(session)
+
+    assert port is None
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"json": []},
+        {"json": {"data": "x"}},
+        {"json": {"data": {"network": ["8099/tcp"]}}},
+        {"status": 500},
+        {"exc": aiohttp.ClientConnectionError()},
+    ],
+)
+async def test_malformed_addon_info_returns_none(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, response: dict[str, Any]
+) -> None:
+    """A malformed /addons/<slug>/info answer is a failure, not an exception."""
+    aioclient_mock.get("http://supervisor/addons", json=_ADDONS_LIST_RESPONSE)
+    aioclient_mock.get(
+        "http://supervisor/addons/5611d8a7_gaggiuino_local_profiler/info", **response
+    )
+
+    session = async_get_clientsession(hass)
+    port = await _supervisor_port(session)
+
+    assert port is None

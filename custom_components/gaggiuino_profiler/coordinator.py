@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 import aiohttp
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .auth import GlpAuth
+from .auth import GLP_READ_ERRORS, GlpAuth
 from .const import DOMAIN, SCAN_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,7 +47,8 @@ def _parse_ts(value: object) -> datetime | None:
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=UTC)
         return dt
-    except Exception:
+    except (OverflowError, OSError, ValueError):
+        # fromtimestamp: NaN or out of range for the platform; fromisoformat: not an ISO date.
         return None
 
 
@@ -163,7 +164,7 @@ class GlpDataCoordinator(DataUpdateCoordinator):
                     return await r.json() if r.status < 400 else default
                 r.raise_for_status()
                 return await r.json()
-        except Exception as err:
+        except GLP_READ_ERRORS as err:
             _LOGGER.debug("Optional fetch of %s failed: %s", path, err)
             self.auth.reject_if_unauthorized(err)
             return default
@@ -209,10 +210,8 @@ class GlpDataCoordinator(DataUpdateCoordinator):
                     headers, "/api/machine/firmware/version", {}, status_ok_only=True
                 ),
             )
-        except Exception as err:
-            if self.auth.reject_if_unauthorized(err):
-                raise UpdateFailed("GLP rejected the API token, fetching a new one") from err
-            raise UpdateFailed(f"GLP unreachable: {err}") from err
+        except GLP_READ_ERRORS as err:
+            raise self.auth.update_failed(err) from err
 
         drink_lookup: dict[str, str] = {
             m["id"]: f"{m.get('emoji', '')} {m['name']}".strip()

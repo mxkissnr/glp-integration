@@ -223,11 +223,10 @@ Erkannt aus der Sprache des angemeldeten Home-Assistant-Benutzers, mit der Brows
 | Option | Standard | Beschreibung |
 |---|---|---|
 | URL | *(eingegebene URL)* | URL des GLP-Apps |
-| Poll-Interval | `60` | Aktualisierungsintervall in Sekunden (10–300) |
 
 ## Entities
 
-Alle Sensoren/Entities aktualisieren sich mit dem Poll-Intervall des jeweiligen Coordinators: der Haupt-Coordinator (`coordinator.py`) alle 60 Sekunden (konfigurierbar, s.o.), und der Machine-Coordinator (`machine_coordinator.py`) alle 5 Sekunden für Live-Maschinenwerte. Der Live-Coordinator (`live_coordinator.py`, treibt den `Brewing`-Sensor) wird seit v1.30.0 per SSE-Stream der App in Echtzeit gepusht (nahezu verzögerungsfrei) und fällt nur auf einen 2-Sekunden-Poll zurück, solange dieser Stream nicht verfügbar ist.
+Alle Sensoren/Entities aktualisieren sich mit dem Poll-Intervall des jeweiligen Coordinators: der Haupt-Coordinator (`coordinator.py`) alle 60 Sekunden (fest, wie Home Assistant es für Integrationen verlangt), und der Machine-Coordinator (`machine_coordinator.py`) alle 5 Sekunden für Live-Maschinenwerte. Der Live-Coordinator (`live_coordinator.py`, treibt den `Brewing`-Sensor) wird seit v1.30.0 per SSE-Stream der App in Echtzeit gepusht (nahezu verzögerungsfrei) und fällt nur auf einen 2-Sekunden-Poll zurück, solange dieser Stream nicht verfügbar ist.
 
 ### Namen und Sprachen
 
@@ -283,7 +282,7 @@ Bei aktiviertem Multi-Machine-Modus (App v2.0.0+) kommt pro zusätzlicher (nicht
 
 Unter Home Assistant 2026.9 und neuer ist dieses Gerät ein untergeordnetes Gerät (Child Device) des Geräts „Gaggiuino Local Profiler", die Zusatzmaschine erscheint also unter dem Hauptgerät statt daneben. Geräte- und Entity-IDs bleiben unverändert, bestehende Zusatzmaschinen-Geräte werden direkt umgewandelt. Ein Zurückgehen auf v1.34.0 oder älter kann danach die Entities der Zusatzmaschinen nicht mehr anlegen (Home Assistant protokolliert Identifier, die mit denen des Child Devices überlappen), bis diese Geräte gelöscht werden; ein erneutes Upgrade stellt sie wieder her. Ein Zurückgehen auf v1.34.x lässt außerdem die leeren Child Devices „Shots", „Maintenance" und „Preheat" des GLP-Geräts zurück; sie können gelöscht werden. Auf älteren Home-Assistant-Versionen bleibt die Zusatzmaschine ein eigenes, mit dem Hauptgerät verknüpftes Gerät.
 
-Wird eine Maschine in der App gelöscht, verschwinden ihr Gerät und ihre Entities beim nächsten Update aus Home Assistant — innerhalb des Update-Intervalls, standardmäßig 60 s. Eine Maschine, die die App nicht mehr aufführt, lässt sich zusätzlich von Hand auf ihrer Geräteseite löschen; das Gerät „Gaggiuino Local Profiler" und seine Geräte „Shots", „Maintenance" und „Preheat" nicht.
+Wird eine Maschine in der App gelöscht, verschwinden ihr Gerät und ihre Entities beim nächsten Update aus Home Assistant — innerhalb des festen Update-Intervalls von 60 s. Eine Maschine, die die App nicht mehr aufführt, lässt sich zusätzlich von Hand auf ihrer Geräteseite löschen; das Gerät „Gaggiuino Local Profiler" und seine Geräte „Shots", „Maintenance" und „Preheat" nicht.
 
 Das `machines`-Attribut des `Machine Status`-Sensors der Standardmaschine sowie der `Status`-Sensor jeder Zusatzmaschine (seit v1.29.0) liefern zusätzlich ein `theme`-Attribut — das für die jeweilige Maschine in den App-Einstellungen → Maschinen konfigurierte Farbthema, das die mitgelieferten Lovelace-/Order-Karten lesen, um ihren Kartenkopf passend zur Maschine einzufärben.
 
@@ -397,11 +396,13 @@ Neben den Entities registriert die Integration drei HA-Dienste (`gaggiuino_profi
 
 | Dienst | Beschreibung |
 |---|---|
-| `backup` | Exportiert ein vollständiges GLP-Backup (Shots, Annotationen, Kaffeebibliothek, Blockliste, Papierkorb) über `/api/backup` und schreibt es nach `<config>/glp_backups/`. Feuert danach `gaggiuino_profiler_backup_created` mit dem Dateipfad. |
+| `backup` | Exportiert ein vollständiges GLP-Backup (Shots, Annotationen, Kaffeebibliothek, Blockliste, Papierkorb) über `/api/backup` und schreibt es nach `<config>/glp_backups/`. Feuert danach `gaggiuino_profiler_backup_created` mit dem Dateipfad. Nur für Administratoren: Ein Aufruf durch andere Benutzer wird abgelehnt. |
 | `maintenance_done` | Markiert eine Wartungsaufgabe (`task`: `descaling`, `backflush`, `grouphead`, `gaskets`, `waterfilter` oder `grinder_<id>`) als erledigt und setzt ihren Timer zurück. Wird von der GLP Lovelace-Karte genutzt. |
 | `set_ready_by` | Plant, dass die Maschine bis zu einer Zielzeit (`target_time`) vorgeheizt und bereit ist, über `/api/preheat/ready-by`. Ohne `target_time` wird eine geplante Aufwärmung storniert. Schlägt fehl, wenn das Preheat-Switch-Entity oder der App-Token der App nicht konfiguriert ist. |
 
 Alle drei Dienste akzeptieren optional ein `machine`-Feld (Maschinen-ID aus der Multi-Machine-Registry) — dieses wird als `?machineId=<id>`-Query-Parameter mitgeschickt. `maintenance_done` wertet ihn aus: Die Aufgabe wird auf dieser Maschine als erledigt markiert. `backup` und `set_ready_by` reichen ihn ebenfalls weiter, aber die Endpunkte `/api/backup` und `/api/preheat/ready-by` der App lesen ihn Stand App v2.0.0 noch nicht aus, daher wirken diese beiden vorerst immer auf die Standardmaschine. Ohne `machine` wirken die Dienste auf die Standardmaschine.
+
+Schlägt ein Dienst fehl (kein geladener GLP-Eintrag, App nicht erreichbar, App lehnt die Anfrage ab oder die Backup-Datei lässt sich nicht schreiben), meldet er einen Fehler in deiner Home-Assistant-Sprache, statt still nichts zu tun.
 
 ## HA-Event: `gaggiuino_profiler_shot_completed`
 

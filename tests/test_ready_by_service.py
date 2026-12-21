@@ -6,9 +6,11 @@ preheat_planned_switch_on_at."""
 from datetime import UTC, datetime
 
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -17,7 +19,9 @@ READY_BY_TARGET_AT_MS = 1806566400000  # 2027-03-01T00:00:00Z (epoch-ms)
 PLANNED_SWITCH_ON_AT_MS = 1806565500000  # 15 min earlier
 
 
-async def _setup_entry(hass, strict_aioclient_mock, preheat: dict | None = None):
+async def _setup_entry(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, preheat: dict | None = None
+):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url, preheat=preheat)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -27,12 +31,14 @@ async def _setup_entry(hass, strict_aioclient_mock, preheat: dict | None = None)
     return entry, url
 
 
-def _entity_by_unique_id(hass, unique_id: str):
+def _entity_by_unique_id(hass: HomeAssistant, unique_id: str):
     registry = er.async_get(hass)
     return next((e for e in registry.entities.values() if e.unique_id == unique_id), None)
 
 
-async def test_set_ready_by_posts_epoch_ms_and_refreshes(hass, strict_aioclient_mock) -> None:
+async def test_set_ready_by_posts_epoch_ms_and_refreshes(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(
         f"{url}/api/preheat/ready-by",
@@ -53,7 +59,9 @@ async def test_set_ready_by_posts_epoch_ms_and_refreshes(hass, strict_aioclient_
     assert body == {"targetAt": READY_BY_TARGET_AT_MS}
 
 
-async def test_set_ready_by_without_target_time_clears(hass, strict_aioclient_mock) -> None:
+async def test_set_ready_by_without_target_time_clears(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(
         f"{url}/api/preheat/ready-by",
@@ -69,7 +77,9 @@ async def test_set_ready_by_without_target_time_clears(hass, strict_aioclient_mo
     assert body == {"targetAt": None}
 
 
-async def test_set_ready_by_surfaces_400_as_home_assistant_error(hass, strict_aioclient_mock) -> None:
+async def test_set_ready_by_surfaces_400_as_home_assistant_error(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock)
     strict_aioclient_mock.post(
         f"{url}/api/preheat/ready-by",
@@ -85,7 +95,9 @@ async def test_set_ready_by_surfaces_400_as_home_assistant_error(hass, strict_ai
     await hass.async_block_till_done()
 
 
-async def test_ready_by_sensors_read_coordinator_data(hass, strict_aioclient_mock) -> None:
+async def test_ready_by_sensors_read_coordinator_data(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(
         hass,
         strict_aioclient_mock,
@@ -113,7 +125,9 @@ async def test_ready_by_sensors_read_coordinator_data(hass, strict_aioclient_moc
     ).isoformat()
 
 
-async def test_ready_by_sensors_are_none_when_not_scheduled(hass, strict_aioclient_mock) -> None:
+async def test_ready_by_sensors_are_none_when_not_scheduled(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(
         hass, strict_aioclient_mock, preheat={"ready": False, "readyByTargetAt": None, "plannedSwitchOnAt": None}
     )

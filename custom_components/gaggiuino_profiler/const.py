@@ -10,7 +10,6 @@ LIVE_INTERVAL_SECONDS = 2
 # of that (a few missed ticks, not a hair-trigger), while still being well
 # under LIVE_INTERVAL_SECONDS' own polling cadence times a handful of ticks.
 LIVE_SSE_STALE_SECONDS = 5
-CONF_SCAN_INTERVAL = "scan_interval"
 
 # The add-on's config.yaml slug -- shared between config_flow.py (Supervisor
 # add-on discovery, #78/#75) and auth.py (trusting the add-on's own internal

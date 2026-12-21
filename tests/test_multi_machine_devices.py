@@ -11,8 +11,10 @@ from machines[] itself -- not a full mirror of the default machine's
 shot/maintenance/live sensors, since those app endpoints aren't
 machine-scoped yet. These tests only cover what was actually built.
 """
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -41,7 +43,7 @@ MACHINES_TWO = MACHINES_ONE + [
 ]
 
 
-async def _setup_entry(hass, strict_aioclient_mock, status_json: dict):
+async def _setup_entry(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, status_json: dict):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url, status=status_json)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -51,17 +53,21 @@ async def _setup_entry(hass, strict_aioclient_mock, status_json: dict):
     return entry, url
 
 
-def _entity_by_unique_id(hass, unique_id: str):
+def _entity_by_unique_id(hass: HomeAssistant, unique_id: str):
     registry = er.async_get(hass)
     return next((e for e in registry.entities.values() if e.unique_id == unique_id), None)
 
 
-async def test_no_additional_devices_on_single_machine_install(hass, strict_aioclient_mock) -> None:
+async def test_no_additional_devices_on_single_machine_install(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_ONE})
     assert _entity_by_unique_id(hass, f"{entry.entry_id}_2_status") is None
 
 
-async def test_additional_machine_gets_a_status_sensor_and_reachable_binary_sensor(hass, strict_aioclient_mock) -> None:
+async def test_additional_machine_gets_a_status_sensor_and_reachable_binary_sensor(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_TWO})
 
     sensor_entry = _entity_by_unique_id(hass, f"{entry.entry_id}_2_status")
@@ -78,7 +84,7 @@ async def test_additional_machine_gets_a_status_sensor_and_reachable_binary_sens
 
 
 async def test_additional_machine_device_is_a_child_of_the_default_device(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_TWO})
     from homeassistant.helpers import device_registry as dr
@@ -107,7 +113,7 @@ async def test_additional_machine_device_is_a_child_of_the_default_device(
 
 
 async def test_default_machine_unique_ids_are_unchanged_when_a_second_machine_exists(
-    hass, strict_aioclient_mock
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:
     """The whole point of #48's design: the default machine keeps its
     original {entry_id}_{key} unique_ids, with no {machine_id} segment,
@@ -118,7 +124,9 @@ async def test_default_machine_unique_ids_are_unchanged_when_a_second_machine_ex
     assert _entity_by_unique_id(hass, f"{entry.entry_id}_shot_count") is not None
 
 
-async def test_new_machine_added_at_runtime_gets_its_entity_without_reload(hass, strict_aioclient_mock) -> None:
+async def test_new_machine_added_at_runtime_gets_its_entity_without_reload(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Machines can be added via the app's Settings UI (#319) after HA
     already set up the integration — the dynamic coordinator-listener
     wiring must pick up a newly appeared machines[] entry on the next
@@ -136,7 +144,9 @@ async def test_new_machine_added_at_runtime_gets_its_entity_without_reload(hass,
     assert _entity_by_unique_id(hass, f"{entry.entry_id}_2_status") is not None
 
 
-async def test_maintenance_done_service_appends_machine_query_param(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_done_service_appends_machine_query_param(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_TWO})
     strict_aioclient_mock.post(f"{url}/api/maintenance/descaling/done?machineId=2", json={"ok": True})
 
@@ -149,7 +159,9 @@ async def test_maintenance_done_service_appends_machine_query_param(hass, strict
     assert any(u.endswith("/api/maintenance/descaling/done?machineId=2") for u in called_urls)
 
 
-async def test_maintenance_done_service_omits_query_param_when_machine_not_given(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_done_service_omits_query_param_when_machine_not_given(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_ONE})
     strict_aioclient_mock.post(f"{url}/api/maintenance/descaling/done", json={"ok": True})
 
@@ -163,7 +175,9 @@ async def test_maintenance_done_service_omits_query_param_when_machine_not_given
     )
 
 
-async def test_backup_service_appends_machine_query_param(hass, strict_aioclient_mock) -> None:
+async def test_backup_service_appends_machine_query_param(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_TWO})
     strict_aioclient_mock.get(f"{url}/api/backup?machineId=2", json={"shots": []})
 

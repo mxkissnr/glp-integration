@@ -5,7 +5,11 @@ mirroring the app's additive GET /api/status "machines" array added in GLP
 attribute). The per-machine HA devices/entities this registry feeds are
 covered in tests/test_multi_machine_devices.py.
 """
+from typing import Any
+
+from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -32,7 +36,9 @@ MACHINES_PAYLOAD = [
 ]
 
 
-async def _setup_entry(hass, strict_aioclient_mock, status_json: dict):
+async def _setup_entry(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, status_json: dict[str, Any]
+):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url, status=status_json)
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -42,13 +48,17 @@ async def _setup_entry(hass, strict_aioclient_mock, status_json: dict):
     return entry, url
 
 
-async def test_coordinator_exposes_machines_array(hass, strict_aioclient_mock) -> None:
+async def test_coordinator_exposes_machines_array(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_PAYLOAD})
     coordinator = entry.runtime_data.data
     assert coordinator.data["machines"] == MACHINES_PAYLOAD
 
 
-async def test_coordinator_defaults_to_empty_machines_list_when_absent(hass, strict_aioclient_mock) -> None:
+async def test_coordinator_defaults_to_empty_machines_list_when_absent(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Backward compat: an app instance running an app version older than
     GLP #317 (no "machines" key in /api/status at all) must not break setup."""
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {})
@@ -56,7 +66,9 @@ async def test_coordinator_defaults_to_empty_machines_list_when_absent(hass, str
     assert coordinator.data["machines"] == []
 
 
-async def test_machine_status_sensor_exposes_machines_attribute(hass, strict_aioclient_mock) -> None:
+async def test_machine_status_sensor_exposes_machines_attribute(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {"machines": MACHINES_PAYLOAD})
     # Look up the machine_status entity via the entity registry instead of
     # guessing the entity_id from the title (has_entity_name device naming).
@@ -71,7 +83,9 @@ async def test_machine_status_sensor_exposes_machines_attribute(hass, strict_aio
     assert state.attributes.get("machines") == MACHINES_PAYLOAD
 
 
-async def test_machine_status_sensor_omits_machines_attribute_when_empty(hass, strict_aioclient_mock) -> None:
+async def test_machine_status_sensor_omits_machines_attribute_when_empty(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, url = await _setup_entry(hass, strict_aioclient_mock, {})
     from homeassistant.helpers import entity_registry as er
     registry = er.async_get(hass)

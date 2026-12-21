@@ -18,9 +18,11 @@ from unittest import mock
 
 import pytest
 from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler import entity as entity_module
 from custom_components.gaggiuino_profiler.const import DOMAIN
@@ -76,7 +78,7 @@ MOVED_ENTITY_IDS = {
 }
 
 
-async def _setup(hass, aioclient_mock):
+async def _setup(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker):
     mock_all_coordinator_endpoints(aioclient_mock, URL, status={"machines": MACHINES_ONE})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     entry.add_to_hass(hass)
@@ -85,7 +87,7 @@ async def _setup(hass, aioclient_mock):
     return entry
 
 
-def _group_device(hass, entry, group):
+def _group_device(hass: HomeAssistant, entry: MockConfigEntry, group: str):
     registry = dr.async_get(hass)
     identifier = (DOMAIN, f"{entry.entry_id}_group_{group}")
     if HAS_CHILD_DEVICES:
@@ -93,13 +95,15 @@ def _group_device(hass, entry, group):
     return registry.async_get_device_by_identifier(identifier, entry.entry_id)
 
 
-def _registry_entry(hass, entry, key, domain="sensor"):
+def _registry_entry(hass: HomeAssistant, entry: MockConfigEntry, key: str, domain: str = "sensor"):
     registry = er.async_get(hass)
     return registry.async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}_{key}")
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_group_devices_are_children_of_the_glp_device(hass, strict_aioclient_mock) -> None:
+async def test_group_devices_are_children_of_the_glp_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     main_device = _main_device(hass, entry)
@@ -113,7 +117,9 @@ async def test_group_devices_are_children_of_the_glp_device(hass, strict_aioclie
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_each_entity_lands_on_its_group_device(hass, strict_aioclient_mock) -> None:
+async def test_each_entity_lands_on_its_group_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     registry = er.async_get(hass)
@@ -131,7 +137,9 @@ async def test_each_entity_lands_on_its_group_device(hass, strict_aioclient_mock
     assert machine_status.device_id == _main_device(hass, entry).id
 
 
-async def test_fresh_install_keeps_the_entity_ids_of_an_existing_install(hass, strict_aioclient_mock) -> None:
+async def test_fresh_install_keeps_the_entity_ids_of_an_existing_install(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """A fresh install must not get `sensor.shots_*` ids: the pinned entity id
     has to win over the device-name-derived one."""
     await _setup(hass, strict_aioclient_mock)
@@ -143,12 +151,14 @@ async def test_fresh_install_keeps_the_entity_ids_of_an_existing_install(hass, s
 
 
 @pytest.mark.skipif(not HAS_CHILD_DEVICES, reason="HA Core < 2026.9 has no child devices")
-async def test_upgrade_keeps_entity_ids_and_moves_the_entities_to_the_group_device(hass, strict_aioclient_mock) -> None:
+async def test_upgrade_keeps_entity_ids_and_moves_the_entities_to_the_group_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
     """Existing install: the entities are already registered on the main device
     under their old id. After the upgrade the id and unique id are unchanged
     and only the device moved."""
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, status={"machines": MACHINES_ONE})
-    entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
+    entry = mock_config_entry
     entry.add_to_hass(hass)
 
     main_device = dr.async_get(hass).async_get_or_create(
@@ -186,7 +196,9 @@ async def test_upgrade_keeps_entity_ids_and_moves_the_entities_to_the_group_devi
         assert item.device_id == _group_device(hass, entry, group).id
 
 
-async def test_group_devices_fall_back_to_via_device(hass, strict_aioclient_mock) -> None:
+async def test_group_devices_fall_back_to_via_device(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """HA Core < 2026.9: no ChildDeviceInfo, so the group devices are separate
     devices linked back to the main device -- with the same identifiers."""
     with mock.patch.object(entity_module, "ChildDeviceInfo", None):
@@ -225,7 +237,9 @@ def test_grouped_sensor_id_is_pinned_from_the_platform_domain() -> None:
     assert sensor.entity_id == f"sensor.gaggiuino_local_profiler_{description.key}"
 
 
-async def test_machine_hostname_uptime_and_last_sync_are_diagnostic(hass, strict_aioclient_mock) -> None:
+async def test_machine_hostname_uptime_and_last_sync_are_diagnostic(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry = await _setup(hass, strict_aioclient_mock)
 
     registry = er.async_get(hass)

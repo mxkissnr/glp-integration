@@ -25,8 +25,10 @@ first and returns early via _async_update_entity without ever passing
 new_entity_id -- so an existing install's already-registered (possibly
 mangled) entity_id is left untouched by this fix.
 """
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from custom_components.gaggiuino_profiler.sensor import (
@@ -49,7 +51,7 @@ MACHINES_ONE = [
 ]
 
 
-async def _setup_entry(hass, strict_aioclient_mock):
+async def _setup_entry(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(strict_aioclient_mock, url, status={"machines": MACHINES_ONE})
     entry = MockConfigEntry(domain=DOMAIN, data={"url": url})
@@ -59,7 +61,7 @@ async def _setup_entry(hass, strict_aioclient_mock):
     return entry, url
 
 
-def _entity_by_unique_id(hass, unique_id: str):
+def _entity_by_unique_id(hass: HomeAssistant, unique_id: str):
     registry = er.async_get(hass)
     return next((e for e in registry.entities.values() if e.unique_id == unique_id), None)
 
@@ -68,7 +70,9 @@ def _expected_entity_id(key: str) -> str:
     return f"sensor.gaggiuino_local_profiler_{key}"
 
 
-async def test_glp_sensor_entity_id_matches_key(hass, strict_aioclient_mock) -> None:
+async def test_glp_sensor_entity_id_matches_key(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Every GlpSensor (SENSORS tuple) must land on entity_id derived from
     its stable `key`, not whatever `name` slugifies to."""
     entry, _ = await _setup_entry(hass, strict_aioclient_mock)
@@ -78,7 +82,9 @@ async def test_glp_sensor_entity_id_matches_key(hass, strict_aioclient_mock) -> 
         assert entry_reg.entity_id == _expected_entity_id(description.key)
 
 
-async def test_preheat_ready_by_sensors_get_the_expected_entity_id(hass, strict_aioclient_mock) -> None:
+async def test_preheat_ready_by_sensors_get_the_expected_entity_id(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Regression test for #62: on first creation (no collision), the new
     preheat sensors from #59/#60 must land on the exact entity_id the
     lovelace card hardcodes -- not a mangled/prefixed variant."""
@@ -93,7 +99,9 @@ async def test_preheat_ready_by_sensors_get_the_expected_entity_id(hass, strict_
     assert switch_on.entity_id == "sensor.gaggiuino_local_profiler_preheat_planned_switch_on_at"
 
 
-async def test_maintenance_sensor_entity_id_matches_key(hass, strict_aioclient_mock) -> None:
+async def test_maintenance_sensor_entity_id_matches_key(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock)
     for description in MAINTENANCE_SENSORS:
         entry_reg = _entity_by_unique_id(hass, f"{entry.entry_id}_{description.key}")
@@ -101,14 +109,18 @@ async def test_maintenance_sensor_entity_id_matches_key(hass, strict_aioclient_m
         assert entry_reg.entity_id == _expected_entity_id(description.key)
 
 
-async def test_grinder_maintenance_sensor_entity_id(hass, strict_aioclient_mock) -> None:
+async def test_grinder_maintenance_sensor_entity_id(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock)
     entry_reg = _entity_by_unique_id(hass, f"{entry.entry_id}_maint_grinders")
     assert entry_reg is not None
     assert entry_reg.entity_id == "sensor.gaggiuino_local_profiler_maint_grinders"
 
 
-async def test_machine_sensor_entity_id_matches_key(hass, strict_aioclient_mock) -> None:
+async def test_machine_sensor_entity_id_matches_key(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     entry, _ = await _setup_entry(hass, strict_aioclient_mock)
     for description in MACHINE_SENSORS:
         entry_reg = _entity_by_unique_id(hass, f"{entry.entry_id}_{description.key}")
@@ -116,7 +128,9 @@ async def test_machine_sensor_entity_id_matches_key(hass, strict_aioclient_mock)
         assert entry_reg.entity_id == _expected_entity_id(description.key)
 
 
-async def test_suggested_object_id_does_not_rename_an_already_registered_entity(hass, strict_aioclient_mock) -> None:
+async def test_suggested_object_id_does_not_rename_an_already_registered_entity(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
     """Confirms the safety claim for existing installs: pre-registering an
     entity under a collision-mangled entity_id (simulating what happened on
     a real instance before this fix existed) and then loading the config
