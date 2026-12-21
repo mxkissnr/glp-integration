@@ -341,7 +341,6 @@ class GlpCard extends HTMLElement {
           const hhmm = target.toLocaleTimeString(this._locale(), { hour: '2-digit', minute: '2-digit' });
           this._callService('gaggiuino_profiler', 'set_ready_by', {
             target_time: target.toISOString(),
-            ...(this._config?.machine != null ? { machine: this._config.machine } : {}),
           }, () => {
             toast(this, T('toast_ready_by', hhmm));
             haptic(this, 'success');
@@ -356,9 +355,7 @@ class GlpCard extends HTMLElement {
       if ((e.target as Element).closest('[data-action="cancel-ready-by"]')) {
         e.stopPropagation();
         if (this._hass) {
-          this._callService('gaggiuino_profiler', 'set_ready_by', {
-            ...(this._config?.machine != null ? { machine: this._config.machine } : {}),
-          }, () => {
+          this._callService('gaggiuino_profiler', 'set_ready_by', {}, () => {
             haptic(this, 'success');
           }, () => this._clearPendingReadyBy());
           this._pendingReadyByTargetAt = false;   // optimistic: show the picker immediately until the sensor confirms
@@ -703,7 +700,10 @@ class GlpCard extends HTMLElement {
     return String(this._hass?.locale?.language || this._hass?.language || getLang());
   }
 
-  _buildReadyByHtml(targetAt: Date | null, plannedAt: Date | null): TemplateResult {
+  // The app schedules ready-by for its default machine only, so a card for an
+  // additional machine offers none.
+  _buildReadyByHtml(targetAt: Date | null, plannedAt: Date | null): TemplateResult | typeof nothing {
+    if (additionalMachine(this._hass, this._config?.machine)) return nothing;
     if (targetAt) {
       const hhmm = targetAt.toLocaleTimeString(this._locale(), { hour: '2-digit', minute: '2-digit' });
       return html`<div class="ready-by ready-by-set">

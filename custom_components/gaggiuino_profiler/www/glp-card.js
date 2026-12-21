@@ -3559,8 +3559,7 @@ ${SHEET_STYLES}
           if (this._hass && target) {
             const hhmm = target.toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit" });
             this._callService("gaggiuino_profiler", "set_ready_by", {
-              target_time: target.toISOString(),
-              ...this._config?.machine != null ? { machine: this._config.machine } : {}
+              target_time: target.toISOString()
             }, () => {
               toast(this, T2("toast_ready_by", hhmm));
               haptic(this, "success");
@@ -3578,9 +3577,7 @@ ${SHEET_STYLES}
         if (e6.target.closest('[data-action="cancel-ready-by"]')) {
           e6.stopPropagation();
           if (this._hass) {
-            this._callService("gaggiuino_profiler", "set_ready_by", {
-              ...this._config?.machine != null ? { machine: this._config.machine } : {}
-            }, () => {
+            this._callService("gaggiuino_profiler", "set_ready_by", {}, () => {
               haptic(this, "success");
             }, () => this._clearPendingReadyBy());
             this._pendingReadyByTargetAt = false;
@@ -3877,7 +3874,10 @@ ${SHEET_STYLES}
     _locale() {
       return String(this._hass?.locale?.language || this._hass?.language || getLang());
     }
+    // The app schedules ready-by for its default machine only, so a card for an
+    // additional machine offers none.
     _buildReadyByHtml(targetAt, plannedAt) {
+      if (additionalMachine(this._hass, this._config?.machine)) return A;
       if (targetAt) {
         const hhmm = targetAt.toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit" });
         return b2`<div class="ready-by ready-by-set">

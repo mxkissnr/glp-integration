@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 **Fixed**
+- Shot Card: setting or cancelling "Ready by" now also works when `machine` is a name. A card for an additional machine no longer offers it, because the app schedules only its default machine.
 - The average pressure of the last shot now matches the GLP app instead of including pre-infusion and the end of the shot. This needs the next GLP app version; with an older one the value stays as before.
 - The temperature offset and the startup heat delta now keep half steps such as 5.5 instead of saving 5.
 - The Pump Flow sensor now shows mL/s, the unit the machine measures in, instead of L/min. The numbers stay the same. Home Assistant converts the long-term statistics it recorded before from L/min, so that older part of the history now appears about 17 times too high.

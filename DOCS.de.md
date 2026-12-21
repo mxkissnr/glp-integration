@@ -114,7 +114,7 @@ Ein im App gesetztes Thema (Einstellungen → Maschinen) wird live aus dem Attri
 
 - Status-Punkt der Maschine (online / error / brüht) und die Zeit seit dem letzten Sync
 - Fortschrittsbalken für das Vorheizen mit Countdown und einem "Brühbereit"-Badge, sobald die Maschine warm ist; bei einer GaggiMate wird Standby als aus angezeigt
-- "Brühbereit bis"-Planer, solange die Maschine aus ist — nativer Zeit-Picker mit Setzen und Abbrechen, ein Live-Countdown bis zum automatischen Einschalten und die geplante Zielzeit; eine bereits verstrichene Uhrzeit wird für morgen geplant. Ruft den Service `gaggiuino_profiler.set_ready_by` auf
+- "Brühbereit bis"-Planer, solange die Maschine aus ist — nativer Zeit-Picker mit Setzen und Abbrechen, ein Live-Countdown bis zum automatischen Einschalten und die geplante Zielzeit; eine bereits verstrichene Uhrzeit wird für morgen geplant. Ruft den Service `gaggiuino_profiler.set_ready_by` auf. Eine Karte für eine weitere Maschine zeigt ihn nicht, weil die App nur ihre Standardmaschine plant
 - Shot-Navigation — Pfeile und bis zu zehn Punkt-Indikatoren für die letzten Shots aus dem Attribut `recent_shots` des `machine_status`-Sensors, dazu Wischen nach links/rechts auf Touch-Geräten; springt bei einem neuen Shot zurück auf den neuesten
 - Shot-Chart — Druck und Flow auf der linken Achse, Kesseltemperatur und Gewicht auf der rechten Achse, mit Legende der Spitzen- und Endwerte, sowohl für den angezeigten Shot als auch für den laufenden
 - Live-Kacheln, solange die Maschine an ist — Kesseltemperatur mit Zielwert (hervorgehoben beim Aufheizen), Live-Druck und Live-Gewicht der Waage; während eines Shots dieselben Werte als Mini-Stats
