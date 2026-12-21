@@ -151,7 +151,7 @@ interface ViewModel {
   animateChart: boolean;
   lmTiles: LmTile[];
   score: number | null;
-  scoreCls: 'high' | 'mid' | 'low' | '';
+  scoreCls: 'great' | 'good' | 'ok' | 'low' | 'bad' | '';
   verdictWord: string;
 }
 
@@ -1771,16 +1771,13 @@ class GlpCard extends HTMLElement {
     const lmTiles = lmTileCandidates.filter((t): t is LmTile => t !== null);
 
     // ── shot section ─────────────────────────────────────────────────────────
-    // Score ring → typographic verdict (#120): thresholds intentionally
-    // UNCHANGED from before this pass (80/55 on the 0-100 `score` field, not
-    // the redesign brief's 90/70 — that figure describes the app-level
-    // achievement scale, a different metric; changing this card's actual
-    // scoring boundary would be a behavior change outside a visual redesign,
-    // so it stays exactly as it was). Only the presentation changed: number
-    // + word instead of a ringed circle.
+    // Same five steps as the GLP app (SCORE_STEPS in its utils.ts), so a shot
+    // has the same colour in both. The words stay at three.
     const score = shotObj?.score ?? null;
-    const scoreCls = score == null ? '' : score >= 80 ? 'high' : score >= 55 ? 'mid' : 'low';
-    const verdictWord = { high: T('verdict_high'), mid: T('verdict_mid'), low: T('verdict_low') }[scoreCls as 'high' | 'mid' | 'low'];
+    const scoreCls = score == null ? ''
+      : score >= 88 ? 'great' : score >= 75 ? 'good' : score >= 60 ? 'ok' : score >= 45 ? 'low' : 'bad';
+    const verdictWord = scoreCls === '' ? ''
+      : T(scoreCls === 'great' ? 'verdict_high' : scoreCls === 'good' || scoreCls === 'ok' ? 'verdict_mid' : 'verdict_low');
 
     return Object.assign(vm, {
       totalShots, shotObj,

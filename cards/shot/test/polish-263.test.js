@@ -280,3 +280,19 @@ test('a 403 from the orders endpoint stops the poll and hides the tab (#239)', a
   card.remove();
   stopTimers(card);
 });
+
+// ── score colours ──────────────────────────────────────────────────────────
+
+test('the score changes its colour at the same steps as the GLP app', () => {
+  for (const [score, cls, word] of [
+    [88, 'great', 'great'], [87, 'good', 'good'], [75, 'good', 'good'], [74, 'ok', 'good'], [60, 'ok', 'good'],
+    [59, 'low', 'weak'], [45, 'low', 'weak'], [44, 'bad', 'weak'], [0, 'bad', 'weak'],
+  ]) {
+    const card = renderCard(onStates({
+      [`${P}machine_status`]: { state: 'online', attributes: { recent_shots: [{ ...shot(12), score }] } },
+    }));
+    const verdict = card.shadowRoot.querySelector('.verdict');
+    assert.deepEqual([...verdict.classList], ['verdict', cls], `score ${score}`);
+    assert.equal(verdict.querySelector('.verdict-word').textContent, word, `score ${score}`);
+  }
+});

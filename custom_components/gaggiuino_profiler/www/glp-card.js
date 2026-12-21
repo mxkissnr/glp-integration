@@ -1826,9 +1826,11 @@ ${SHEET_STYLES}
   .verdict-num { font-size: var(--glp-fs-4); font-weight: 700; line-height: 1; color: var(--text); }
   .verdict-sep { font-size: var(--glp-fs-2); color: var(--sub); }
   .verdict-word { font-size: var(--glp-fs-2); color: var(--sub); }
-  .verdict.high .verdict-num, .verdict.high .verdict-word { color: var(--green); }
-  .verdict.mid  .verdict-num, .verdict.mid  .verdict-word { color: var(--amber); }
-  .verdict.low  .verdict-num, .verdict.low  .verdict-word { color: var(--accent); }
+  .verdict.great :is(.verdict-num, .verdict-word) { color: var(--green); }
+  .verdict.good  :is(.verdict-num, .verdict-word) { color: color-mix(in srgb, var(--green), var(--amber)); }
+  .verdict.ok    :is(.verdict-num, .verdict-word) { color: var(--amber); }
+  .verdict.low   :is(.verdict-num, .verdict-word) { color: color-mix(in srgb, var(--amber), var(--accent)); }
+  .verdict.bad   :is(.verdict-num, .verdict-word) { color: var(--accent); }
   .shot-profile {
     font-size: var(--glp-fs-5);
     font-weight: 800;
@@ -4814,8 +4816,8 @@ ${SHEET_STYLES}
       ];
       const lmTiles = lmTileCandidates.filter((t5) => t5 !== null);
       const score = shotObj?.score ?? null;
-      const scoreCls = score == null ? "" : score >= 80 ? "high" : score >= 55 ? "mid" : "low";
-      const verdictWord = { high: T2("verdict_high"), mid: T2("verdict_mid"), low: T2("verdict_low") }[scoreCls];
+      const scoreCls = score == null ? "" : score >= 88 ? "great" : score >= 75 ? "good" : score >= 60 ? "ok" : score >= 45 ? "low" : "bad";
+      const verdictWord = scoreCls === "" ? "" : T2(scoreCls === "great" ? "verdict_high" : scoreCls === "good" || scoreCls === "ok" ? "verdict_mid" : "verdict_low");
       return Object.assign(vm, {
         totalShots,
         shotObj,

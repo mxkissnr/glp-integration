@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+**Changed**
+- Shot Card: the score of the last shot uses the same five colour steps as the GLP app (88, 75, 60 and 45), so a shot looks the same in both.
+
 **Fixed**
 - The event `gaggiuino_profiler_shot_completed` now also fires for the very first shot, and no longer for a shot that comes back from a restore or the trash.
 - The actions `maintenance_done`, `backup` and `set_ready_by` work on the first try after the app got a new token, for example after a restore.
