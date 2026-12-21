@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+**Fixed**
+- The average pressure of the last shot now matches the GLP app instead of including pre-infusion and the end of the shot. This needs the next GLP app version; with an older one the value stays as before.
+
 ## [1.37.0] – 2026-12-21
 
 **Before you update**

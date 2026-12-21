@@ -80,6 +80,16 @@ async def test_avg_pressure_computed_from_datapoints(
     assert data["last_shot_pressure"] == 9.0  # avg(80,90,100)/10 = 9.0
 
 
+async def test_avg_pressure_uses_the_apps_figure(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
+    shot = _shot(pressure=[20, 85, 85, 10], avgPressureBar=8.5)
+    mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=[shot])
+    data = await _refresh(hass)
+    assert data["last_shot_pressure"] == 8.5
+    assert data["recent_shots"][0]["pressure"] == 8.5
+
+
 async def test_score_is_coerced_to_a_number(hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker) -> None:
     mock_all_coordinator_endpoints(strict_aioclient_mock, URL, shots=[_shot(score=83.6)])
     data = await _refresh(hass)
