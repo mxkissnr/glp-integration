@@ -3058,10 +3058,14 @@ ${SHEET_STYLES}
       const { speciality, normal } = grouped;
       return speciality.length > 0 && normal.length > 0;
     }
-    // The chip label plus the decaf suffix — the one place the two spellings
-    // are derived, so selection, grouping and the details sheet cannot drift.
+    // The chip label plus the decaf suffix — the one place the spellings are
+    // derived, so selection, grouping and the details sheet cannot drift. Beans
+    // with the same label are numbered, so each chip leads to its own bean.
     _beanLabel(bean) {
-      return bean.decaf ? `${bean.name} · Decaf` : bean.name;
+      const base = (b3) => b3.decaf ? `${b3.name} · Decaf` : b3.name;
+      const label = base(bean);
+      const at = (this._activeBeans || []).filter((b3) => base(b3) === label).indexOf(bean);
+      return at > 0 ? `${label} (${at + 1})` : label;
     }
     _usesBeans() {
       return this._menu?.find((m2) => m2.name === this._selected)?.useBeans === true;

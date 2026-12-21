@@ -1363,6 +1363,12 @@ class GlpCard extends HTMLElement {
     return suffix === GlpCard.MAINT_GRINDERS[0] ? this._s(GlpCard.MAINT_GRINDERS[1]) : undefined;
   }
 
+  // Same for three last-shot sensors: older installs kept the display-name id,
+  // newer ones carry the sensor's key.
+  _lastShotId(older: string, current: string): string {
+    return this._s(older) ? older : current;
+  }
+
   _val(suffix: string, fallback: string | null = '—'): string | null {
     const s = this._s(suffix);
     return s && s.state !== 'unknown' && s.state !== 'unavailable' ? s.state as string : fallback;
@@ -1671,13 +1677,13 @@ class GlpCard extends HTMLElement {
       : this._num('last_shot_duration', 1);
     const weight = shotObj != null
       ? (shotObj.yield_g  != null ? shotObj.yield_g.toFixed(1)  : null)
-      : this._num('last_shot_yield', 1);
+      : this._num(this._lastShotId('last_shot_yield', 'last_shot_weight'), 1);
     const ratio = shotObj != null
       ? (shotObj.ratio    != null ? shotObj.ratio.toFixed(2)    : null)
-      : this._num('last_shot_brew_ratio', 2);
+      : this._num(this._lastShotId('last_shot_brew_ratio', 'last_shot_ratio'), 2);
     const pressure = shotObj != null
       ? (shotObj.pressure != null ? shotObj.pressure.toFixed(1) : null)
-      : this._num('last_shot_avg_pressure', 1);
+      : this._num(this._lastShotId('last_shot_avg_pressure', 'last_shot_pressure'), 1);
     const rating = shotObj != null
       ? (shotObj.rating || null)
       : (() => { const v = parseInt(this._val('last_shot_rating', null) as string); return (!isNaN(v) && v >= 1 && v <= 5) ? v : null; })();

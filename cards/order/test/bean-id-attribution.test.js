@@ -80,3 +80,10 @@ test('_beanIdForLabel() resolves the active bean id for a rendered chip label', 
   assert.equal(inst._beanIdForLabel('Ethiopia · Decaf'), 8);
   assert.equal(inst._beanIdForLabel('Unknown'), null);
 });
+
+test('beans with the same name get their own chips, each with its own bean id', () => {
+  const inst = makeInstance({ activeBeans: [{ id: 7, name: 'House' }, { id: 9, name: 'House' }, { id: 10, name: 'House', decaf: true }] });
+  const labels = [...inst._getVariants({ useBeans: true })];
+  assert.deepEqual(labels, ['House', 'House (2)', 'House · Decaf']);
+  assert.deepEqual(labels.map(l => inst._beanIdForLabel(l)), [7, 9, 10]);
+});
