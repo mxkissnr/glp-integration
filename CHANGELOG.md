@@ -4,6 +4,10 @@
 
 **Fixed**
 - The average pressure of the last shot now matches the GLP app instead of including pre-infusion and the end of the shot. This needs the next GLP app version; with an older one the value stays as before.
+- The temperature offset and the startup heat delta now keep half steps such as 5.5 instead of saving 5.
+- The Pump Flow sensor now shows mL/s, the unit the machine measures in, instead of L/min. The numbers stay the same. Home Assistant converts the long-term statistics it recorded before from L/min, so that older part of the history now appears about 17 times too high.
+- A Shot Card or Order Card set to an additional machine no longer shows the values of the default machine or switches it on and off.
+- The Order Card now keeps the queue position, the menu and the beans up to date while it stays open.
 
 ## [1.37.0] – 2026-12-21
 

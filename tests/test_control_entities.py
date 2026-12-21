@@ -170,6 +170,29 @@ async def test_number_set_value_merges_into_flat_boiler_field(
     assert body["mainDivider"] == 2  # sibling field preserved
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(5.5, 5.5), (6, 6)],
+)
+async def test_number_set_value_keeps_a_half_step(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, value: float, expected: float
+) -> None:
+    """startupHeatDelta is 5 in the payload, so it reads as an int; 5.5 must not become 5."""
+    entry, url = await _setup_entry(hass, strict_aioclient_mock, enable=("startup_heat_delta",))
+    strict_aioclient_mock.post(f"{url}/api/machine/settings/boiler", json={"success": True})
+
+    await hass.services.async_call(
+        "number", "set_value",
+        {"entity_id": "number.gaggiuino_local_profiler_startup_heat_delta", "value": value},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    _, _, body, _ = _post_calls(strict_aioclient_mock)[0]
+    assert body["startupHeatDelta"] == expected
+    assert isinstance(body["startupHeatDelta"], type(expected))
+
+
 async def test_number_set_value_merges_into_nested_led_field(
     hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
 ) -> None:

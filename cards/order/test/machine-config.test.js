@@ -120,3 +120,18 @@ test('_findMachineStatusEntity() returns null without hass (no crash before firs
   const inst = makeInstance({ config: { machine: 'Kitchen GaggiMate' }, states: null });
   assert.equal(inst._findMachineStatusEntity(), null);
 });
+
+test('an additional machine of the app does not borrow the default machine\'s switch', () => {
+  const states = {
+    'sensor.gaggiuino_local_profiler_machine_status': {
+      attributes: {
+        friendly_name: 'Gaggiuino Machine Status',
+        switch_entity: 'switch.default',
+        machines: [{ id: 1, name: 'Gaggiuino', isDefault: true }, { id: 2, name: 'Office', isDefault: false }],
+      },
+    },
+  };
+  assert.equal(makeInstance({ config: { machine: 'Office' }, states })._getSwitchEntity(), null);
+  assert.equal(makeInstance({ config: { machine: 2 }, states })._getSwitchEntity(), null);
+  assert.equal(makeInstance({ config: { machine: 'Gaggiuino' }, states })._getSwitchEntity(), 'switch.default');
+});

@@ -218,7 +218,9 @@ class GlpMachineNumber(GlpEntity[GlpSettingsCoordinator], NumberEntity):
             current = current.get(part) if isinstance(current, dict) else None
 
         step = self.entity_description.native_step
-        if (step is not None and float(step).is_integer()) or isinstance(current, int):
+        # JSON has one number type, so a half-step field reads as int while its
+        # value is whole; only a whole new value may be written as int then.
+        if (step is not None and float(step).is_integer()) or (isinstance(current, int) and float(value).is_integer()):
             new_value: float | int = int(value)
         else:
             new_value = value

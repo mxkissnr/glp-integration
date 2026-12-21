@@ -2012,7 +2012,24 @@ ${SHEET_STYLES}
     const needleSlug = needle.replace(/\s+/g, "_");
     const exact = candidates.find((id) => hasExactStatusId(id, needleSlug) || hasExactFriendlyName(id, hass, needle));
     if (exact) return exact;
+    if (additionalMachine(hass, machine)) return void 0;
     return candidates.find((id) => hass.states[id]?.attributes?.friendly_name?.toLowerCase().includes(needle) || id.toLowerCase().includes(needleSlug));
+  }
+  function additionalMachine(hass, machine) {
+    if (!hass || !machine) return null;
+    const needle = String(machine).toLowerCase();
+    let found = null;
+    for (const id of Object.keys(hass.states)) {
+      if (!id.endsWith("_machine_status")) continue;
+      const list = hass.states[id]?.attributes?.machines;
+      if (!Array.isArray(list)) continue;
+      for (const m2 of list) {
+        if (String(m2.name || "").toLowerCase() !== needle && String(m2.id) !== needle) continue;
+        if (m2.isDefault) return null;
+        found = m2;
+      }
+    }
+    return found;
   }
   function appMachineEntry(hass, machine) {
     if (!hass) return null;
@@ -2076,6 +2093,7 @@ ${SHEET_STYLES}
     if (machine) {
       const matched = matchMachineStatusEntity(hass, candidates, machine);
       if (matched) return matched;
+      if (additionalMachine(hass, machine)) return void 0;
     }
     const found = candidates.find((id) => hass.states[id]?.attributes?.friendly_name?.toLowerCase().includes("gaggiuino"));
     return found || candidates[0];
@@ -2440,6 +2458,7 @@ ${SHEET_STYLES}
 
   // order/src/glp-order-card.ts
   var GLP_ORDER_CARD_VERSION = "1.23.2";
+  var MENU_REFRESH_MS = 6e4;
   var NEW_BADGE_DAYS_DEFAULT = 7;
   function _configLang(code) {
     const lang = String(code || "").slice(0, 2).toLowerCase();
@@ -2687,6 +2706,7 @@ ${SHEET_STYLES}
           const settings = await settingsRes.json();
           this._menu = Array.isArray(menu) ? menu : [];
           this._enabled = settings?.enabled !== false;
+          this._menuLoadedAt = Date.now();
           if (this._menu.some((m2) => m2.useBeans)) {
             try {
               const br = await this._fetch("api/orders/active-beans");
@@ -2700,6 +2720,37 @@ ${SHEET_STYLES}
       }
       await this._loadStatus(true);
       this._render();
+    }
+    // The queue position and ETA move while an order waits, so they are read again
+    // with every poll. A failed read keeps the last known values.
+    async _loadQueueEta() {
+      try {
+        const res = await this._fetch("api/orders/queue-eta");
+        if (res.ok) this._queueEta = await res.json();
+      } catch {
+      }
+    }
+    // Picks up menu and bean changes on a dashboard that stays open (wall
+    // tablets), at most once a minute. A failed read keeps what is shown.
+    async _refreshMenu() {
+      if (!(Date.now() - (this._menuLoadedAt ?? Date.now()) >= MENU_REFRESH_MS)) return;
+      this._menuLoadedAt = Date.now();
+      try {
+        const res = await this._fetch("api/orders/menu");
+        const menu = res.ok ? await res.json() : null;
+        if (!Array.isArray(menu)) return;
+        if (menu.some((m2) => m2.useBeans)) {
+          const br = await this._fetch("api/orders/active-beans");
+          if (br.ok) this._activeBeans = await br.json();
+        }
+        this._menu = menu;
+        if (this._selected && !menu.some((m2) => m2.name === this._selected)) {
+          this._selected = null;
+          this._selectedVariant = null;
+          this._selectedBeanId = null;
+        }
+      } catch {
+      }
     }
     async _loadStatus(fromLoad = false) {
       if (!fromLoad && this._menu === null) {
@@ -2715,6 +2766,7 @@ ${SHEET_STYLES}
           if (sr.ok) this._enabled = (await sr.json())?.enabled !== false;
         } catch {
         }
+        await this._refreshMenu();
       }
       try {
         const res = await this._fetch(`api/orders/mine?haUserId=${encodeURIComponent(haUser.id)}`);
@@ -2725,6 +2777,7 @@ ${SHEET_STYLES}
         const active = orders.find((o7) => ["pending", "accepted"].includes(o7.status));
         const recent = !active ? orders.find((o7) => ["done", "declined"].includes(o7.status) && o7.id !== this._dismissedOrderId && Date.now() - (o7.completedAt || 0) < 12e4) : null;
         this._activeOrder = active || recent || null;
+        if (active && !fromLoad) await this._loadQueueEta();
         if (this._activeOrder?.status === "done") {
           const shotId = this._activeOrder.shotId;
           if (!shotId) {
@@ -3169,6 +3222,8 @@ ${SHEET_STYLES}
           this._selected = null;
           this._selectedVariant = null;
           this._selectedBeanId = null;
+          void this._loadQueueEta().then(() => this._render());
+          if (this.isConnected) this._schedulePoll();
           toast(this, _s("toast_order_sent", this._lang, sentLabel));
           haptic(this, "success");
         } else {

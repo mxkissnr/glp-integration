@@ -316,7 +316,7 @@ MACHINE_SENSORS: tuple[GlpMachineSensorDescription, ...] = (
         data_key="pumpFlow",
         device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
+        native_unit_of_measurement=UnitOfVolumeFlowRate.MILLILITERS_PER_SECOND,
         suggested_display_precision=2,
     ),
     GlpMachineSensorDescription(
