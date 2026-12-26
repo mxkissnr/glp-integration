@@ -329,6 +329,12 @@
     "app_unreachable": {
       "message": "No se puede acceder a la aplicación GLP. Comprueba que está en marcha y que Home Assistant puede acceder a ella."
     },
+    "machine_control_disabled": {
+      "message": "El control de la máquina está desactivado en la aplicación GLP. Actívalo en los ajustes de la aplicación para cambiar el modo de funcionamiento desde Home Assistant."
+    },
+    "machine_not_ready": {
+      "message": "La máquina no ha cambiado el modo de funcionamiento: está ocupada, no está lista, no está conectada o su firmware es anterior a la v1.9.0."
+    },
     "app_request_rejected": {
       "message": "La aplicación GLP ha rechazado la solicitud (estado HTTP {status})."
     },

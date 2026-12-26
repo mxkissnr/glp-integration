@@ -329,6 +329,12 @@
     "app_unreachable": {
       "message": "Could not reach the GLP app. Check that it is running and reachable from Home Assistant."
     },
+    "machine_control_disabled": {
+      "message": "Machine control is switched off in the GLP app. Switch it on in the app's settings to change the operation mode from Home Assistant."
+    },
+    "machine_not_ready": {
+      "message": "The machine did not switch the operation mode: it is busy, not ready, not connected or its firmware is older than v1.9.0."
+    },
     "app_request_rejected": {
       "message": "The GLP app rejected the request (HTTP status {status})."
     },

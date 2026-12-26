@@ -312,7 +312,7 @@ Das `machines`-Attribut des `Machine Status`-Sensors der Standardmaschine sowie 
 | Entity | Beschreibung |
 |---|---|
 | Profile | Profilauswahl. Optionsliste kommt vom Haupt-Coordinator (60 s, Profile ändern sich selten), der aktuell gewählte Wert wird vom Machine-Coordinator (5 s) gelesen, damit ein direkt an der Maschine gewechseltes Profil zügig in HA ankommt. Eine Auswahl in HA ruft `/api/machine/profile/set` an der App auf. |
-| Operation Mode | `BREW_AUTO` / `FLUSH` / `DESCALE` / `STEAM` / `FLUSH_AUTO` / `HOT_WATER` / `HOME`. `BREW_MANUAL` wird bewusst nicht angeboten — die App lehnt es über `/api/machine/opmode` im Leerlauf ab. Aktueller Wert kommt vom Machine-Coordinator (5 s, via `GET /api/machine/live`). |
+| Operation Mode | `BREW_AUTO` / `FLUSH` / `DESCALE` / `STEAM` / `FLUSH_AUTO` / `HOT_WATER` / `HOME`. Eine GaggiMate bietet die Modi an, die die App für sie meldet: `STANDBY` / `BREW_AUTO` / `STEAM` / `HOT_WATER` / `GRIND`; zum Umschalten braucht sie Firmware v1.9.0 oder neuer und die eingeschaltete Maschinensteuerung in der App. `BREW_MANUAL` wird bewusst nicht angeboten — die App lehnt es über `/api/machine/opmode` im Leerlauf ab. Aktueller Wert kommt vom Machine-Coordinator (5 s, via `GET /api/machine/live`). |
 | Release Channel³ | Firmware-Update-Kanal `stable` / `test` / `debug`. |
 
 ### Light
