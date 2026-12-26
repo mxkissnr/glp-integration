@@ -12,13 +12,17 @@ strict_aioclient_mock, so a request this file did not mock fails the test.
 `_setup_entry(enable=...)` pre-registers entities that start disabled on new
 installs (#341), so the existing-install path sees them enabled.
 """
+from typing import Any
+
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
+from custom_components.gaggiuino_profiler.select import OPERATION_MODE_OPTIONS
 from tests.common import mock_all_coordinator_endpoints
 
 # Mirrors the Gaggiuino REST API's actual (live-verified against
@@ -44,14 +48,18 @@ SYSTEM_SETTINGS = {"releaseChannel": 1}
 
 
 async def _setup_entry(
-    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, *, enable: tuple[str, ...] = ()
+    hass: HomeAssistant,
+    strict_aioclient_mock: AiohttpClientMocker,
+    *,
+    enable: tuple[str, ...] = (),
+    machine_live: dict[str, Any] | None = None,
 ):
     url = "http://glp.example.com"
     mock_all_coordinator_endpoints(
         strict_aioclient_mock,
         url,
         machine_status={"available": True, "profileName": "Adaptive"},
-        machine_live={
+        machine_live=machine_live or {
             "sensorSnap": None,
             "sysState": {"operationMode": 4, "coreVersion": "1.2.3", "timeAlive": 1000},
         },
@@ -319,6 +327,68 @@ async def test_operation_mode_select_posts_mode_and_refreshes(
     # the machine coordinator polls again -- without it the select keeps
     # showing the mode it was switched away from until the next 5 s tick.
     assert _machine_status_gets() == gets_before + 1
+
+
+GAGGIMATE_MODES = ["BREW_AUTO", "GRIND", "HOT_WATER", "STANDBY", "STEAM"]
+
+
+@pytest.mark.parametrize(
+    ("sys_state", "expected"),
+    [({"operationMode": "STANDBY"}, "STANDBY"), ({"operationMode": "GRIND"}, "GRIND"), (None, "unknown")],
+    ids=["standby", "grind", "not-connected"],
+)
+async def test_operation_mode_select_offers_the_modes_of_a_gaggimate(
+    hass: HomeAssistant,
+    strict_aioclient_mock: AiohttpClientMocker,
+    sys_state: dict[str, str] | None,
+    expected: str,
+) -> None:
+    await _setup_entry(
+        hass,
+        strict_aioclient_mock,
+        machine_live={"sensorSnap": None, "sysState": sys_state, "operationModes": GAGGIMATE_MODES},
+    )
+    state = hass.states.get("select.gaggiuino_local_profiler_operation_mode")
+    assert state.state == expected
+    assert state.attributes["options"] == GAGGIMATE_MODES
+
+
+@pytest.mark.parametrize("modes", [None, [], "STANDBY", [1, 2]])
+async def test_operation_mode_select_falls_back_without_a_usable_mode_list(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, modes: Any
+) -> None:
+    await _setup_entry(
+        hass,
+        strict_aioclient_mock,
+        machine_live={"sysState": {"operationMode": 2}, "operationModes": modes},
+    )
+    state = hass.states.get("select.gaggiuino_local_profiler_operation_mode")
+    assert state.state == "FLUSH"
+    assert state.attributes["options"] == OPERATION_MODE_OPTIONS
+
+
+@pytest.mark.parametrize(
+    ("status", "key"),
+    [(403, "machine_control_disabled"), (409, "machine_not_ready"), (502, "app_request_rejected")],
+)
+async def test_operation_mode_select_names_the_reason_of_a_refused_switch(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker, status: int, key: str
+) -> None:
+    _, url = await _setup_entry(
+        hass,
+        strict_aioclient_mock,
+        machine_live={"sysState": {"operationMode": "BREW_AUTO"}, "operationModes": GAGGIMATE_MODES},
+    )
+    strict_aioclient_mock.post(f"{url}/api/machine/opmode", status=status, json={"error": "refused"})
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await hass.services.async_call(
+            "select", "select_option",
+            {"entity_id": "select.gaggiuino_local_profiler_operation_mode", "option": "STANDBY"},
+            blocking=True,
+        )
+
+    assert exc_info.value.translation_key == key
 
 
 async def test_release_channel_select_reads_and_writes(

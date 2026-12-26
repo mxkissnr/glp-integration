@@ -329,6 +329,12 @@
     "app_unreachable": {
       "message": "Die GLP-App ist nicht erreichbar. Prüfe, ob sie läuft und von Home Assistant aus erreichbar ist."
     },
+    "machine_control_disabled": {
+      "message": "Die Maschinensteuerung ist in der GLP-App ausgeschaltet. Schalte sie in den Einstellungen der App ein, um den Betriebsmodus aus Home Assistant zu ändern."
+    },
+    "machine_not_ready": {
+      "message": "Die Maschine hat den Betriebsmodus nicht gewechselt: Sie ist beschäftigt, nicht bereit, nicht verbunden oder ihre Firmware ist älter als v1.9.0."
+    },
     "app_request_rejected": {
       "message": "Die GLP-App hat die Anfrage abgelehnt (HTTP-Status {status})."
     },

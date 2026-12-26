@@ -329,6 +329,12 @@
     "app_unreachable": {
       "message": "De GLP-app is niet bereikbaar. Controleer of de app draait en bereikbaar is vanuit Home Assistant."
     },
+    "machine_control_disabled": {
+      "message": "De machinebediening staat uit in de GLP-app. Zet haar aan in de instellingen van de app om de bedrijfsmodus vanuit Home Assistant te wijzigen."
+    },
+    "machine_not_ready": {
+      "message": "De machine heeft de bedrijfsmodus niet gewijzigd: ze is bezig, niet gereed, niet verbonden of haar firmware is ouder dan v1.9.0."
+    },
     "app_request_rejected": {
       "message": "De GLP-app heeft het verzoek geweigerd (HTTP-status {status})."
     },

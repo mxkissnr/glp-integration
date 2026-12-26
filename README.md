@@ -201,7 +201,7 @@ To run a beta release instead, either enable the *Pre-release* entity on the int
 | Entity | Description |
 |---|---|
 | Profile | Active brew profile — read/write; options list updated every 60 s |
-| Operation Mode | `BREW_AUTO` / `FLUSH` / `DESCALE` / `STEAM` / `FLUSH_AUTO` / `HOT_WATER` / `HOME` — read/write, from the machine coordinator (5 s) |
+| Operation Mode | `BREW_AUTO` / `FLUSH` / `DESCALE` / `STEAM` / `FLUSH_AUTO` / `HOT_WATER` / `HOME`, on a GaggiMate `STANDBY` / `BREW_AUTO` / `STEAM` / `HOT_WATER` / `GRIND` — read/write, from the machine coordinator (5 s) |
 | Release Channel² | Firmware update channel — `stable` / `test` / `debug` |
 
 ### Light
