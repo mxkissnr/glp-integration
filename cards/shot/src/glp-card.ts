@@ -2157,7 +2157,7 @@ else customElements.whenDefined('home-assistant').then(define);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: 'glp-card', name: 'GLP Shot Card',
-  description: 'Shows the last espresso shot from Gaggiuino Local Profiler',
+  description: 'Shows the last espresso shot from Golden Layer Project',
   preview: false,
   documentationURL: 'https://github.com/mxkissnr/glp-integration/blob/main/DOCS.md#shot-card',
 });

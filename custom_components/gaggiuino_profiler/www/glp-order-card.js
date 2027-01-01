@@ -3253,7 +3253,7 @@ ${SHEET_STYLES}
   window.customCards.push({
     type: "glp-order-card",
     name: "GLP Order Card",
-    description: "Customer-facing order card for Gaggiuino Local Profiler",
+    description: "Customer-facing order card for Golden Layer Project",
     preview: false,
     documentationURL: "https://github.com/mxkissnr/glp-integration/blob/main/DOCS.md#order-card"
   });

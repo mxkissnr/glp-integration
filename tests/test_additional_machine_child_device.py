@@ -116,7 +116,7 @@ def test_additional_machine_device_info_falls_back_to_via_device() -> None:
         identifiers={(DOMAIN, "entry123_2")},
         name="Kitchen GaggiMate",
         manufacturer="Gaggiuino",
-        model="Local Profiler (additional machine)",
+        model="GLP (additional machine)",
         configuration_url=URL,
         via_device=(DOMAIN, "entry123"),
     )

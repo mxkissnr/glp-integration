@@ -27,7 +27,7 @@ _ADDONS_LIST_RESPONSE = {
         "addons": [
             {"name": "File editor", "slug": "core_configurator"},
             {
-                "name": "GLP — Gaggiuino Local Profiler",
+                "name": "GLP — Golden Layer Project",
                 "slug": "5611d8a7_gaggiuino_local_profiler",
             },
         ]

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.svg" alt="Gaggiuino Local Profiler" width="660"/>
+  <img src="logo.svg" alt="Golden Layer Project" width="660"/>
 </p>
 
 <p align="center">
@@ -20,20 +20,21 @@
 </p>
 
 <p align="center">
-  Exposes <a href="https://github.com/mxkissnr/gaggiuino-local-profiler">Gaggiuino Local Profiler</a> as native Home Assistant entities —<br/>
+  <strong>Golden Layer Project (GLP)</strong>, formerly Gaggiuino Local Profiler: shot tracking for espresso machines<br/>
+  Exposes the <a href="https://github.com/mxkissnr/gaggiuino-local-profiler">GLP app</a> as native Home Assistant entities —<br/>
   machine status, shot data, live brewing state and machine sensors, all without cloud.<br/>
   Ships with the <strong>GLP Shot Card</strong> and the <strong>GLP Order Card</strong>, two Lovelace dashboard cards, auto-registered on setup — no separate install needed.
 </p>
 
 <p align="center">
-  Part of the <a href="https://github.com/mxkissnr/gaggiuino-local-profiler">GLP ecosystem</a> — requires a <a href="https://gaggiuino.github.io/">Gaggiuino</a>-modified espresso machine and the GLP App.
+  Part of the <a href="https://github.com/mxkissnr/gaggiuino-local-profiler">GLP ecosystem</a> — requires the GLP App and an espresso machine it supports, such as <a href="https://gaggiuino.github.io/">Gaggiuino</a> or <a href="https://github.com/jniebuhr/gaggimate">GaggiMate</a>.
 </p>
 
 ---
 
 ## ⚡ Quick Install
 
-**Home Assistant 2026.11 or newer:** open **Settings → Marketplace**, search for *Gaggiuino Local Profiler*, install it and restart Home Assistant. No custom repository needed — the integration is in the default catalog.
+**Home Assistant 2026.11 or newer:** open **Settings → Marketplace**, search for *Golden Layer Project*, install it and restart Home Assistant. No custom repository needed — the integration is in the default catalog.
 
 On older Home Assistant versions, use the HACS button in [Installation](#-installation).
 
@@ -77,7 +78,7 @@ On older Home Assistant versions, use the HACS button in [Installation](#-instal
 Home Assistant 2026.11 replaced HACS with the built-in Marketplace, and this integration is in its default catalog — no custom repository needed.
 
 1. Open **Settings → Marketplace**
-2. Search for *Gaggiuino Local Profiler* and install it
+2. Search for *Golden Layer Project* and install it
 3. Restart Home Assistant
 
 An existing HACS installation is migrated automatically when Home Assistant 2026.11 starts for the first time; HACS itself cannot be installed on 2026.11 or newer.
@@ -88,7 +89,7 @@ An existing HACS installation is migrated automatically when Home Assistant 2026
   <img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Add Integration via HACS" height="40"/>
 </a>
 
-1. Click the button above, or search HACS for *Gaggiuino Local Profiler* and install
+1. Click the button above, or search HACS for *Golden Layer Project* and install
 2. Restart Home Assistant
 
 ### Manual
@@ -107,7 +108,7 @@ To run a beta release instead, either enable the *Pre-release* entity on the int
 ## ⚙️ Setup
 
 1. **Settings → Devices & Services → Add Integration**
-2. Search for *Gaggiuino Local Profiler*
+2. Search for *Golden Layer Project*
 3. Enter the URL of your GLP app:
    ```
    http://localhost:8099
@@ -118,7 +119,7 @@ To run a beta release instead, either enable the *Pre-release* entity on the int
 
 ### Options
 
-**Settings → Devices & Services → Gaggiuino Local Profiler → Configure**
+**Settings → Devices & Services → Golden Layer Project → Configure**
 
 | Option | Default | Description |
 |---|---|---|
@@ -358,7 +359,7 @@ Home Assistant
 
 ## 🔍 Diagnostics
 
-**Settings → Devices & Services → Gaggiuino Local Profiler → Device → Download Diagnostics**
+**Settings → Devices & Services → Golden Layer Project → Device → Download Diagnostics**
 
 The diagnostics file contains current coordinator data (no sensitive information) and makes it easy to file an issue.
 

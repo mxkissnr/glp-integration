@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -40,10 +41,11 @@ class GlpUpdateEntity(GlpEntity[GlpDataCoordinator], UpdateEntity):
     """
 
     _attr_translation_key = "update"
-    _attr_title = "Gaggiuino Local Profiler"
+    _attr_title = "Golden Layer Project"
 
     def __init__(self, coordinator: GlpDataCoordinator, entry: GlpConfigEntry) -> None:
         super().__init__(coordinator, entry, "update")
+        self.pin_entity_id(Platform.UPDATE.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -103,6 +105,7 @@ class GlpMachineFirmwareUpdate(GlpEntity[GlpDataCoordinator], UpdateEntity):
     def __init__(self, coordinator: GlpDataCoordinator, entry: GlpConfigEntry) -> None:
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "firmware_update", url=_url)
+        self.pin_entity_id(Platform.UPDATE.value)
 
     @property
     def suggested_object_id(self) -> str | None:

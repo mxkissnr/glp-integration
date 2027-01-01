@@ -6,6 +6,7 @@
 - With a GaggiMate, the operation mode select shows the current mode and offers the modes of that machine. When the app refuses a switch, Home Assistant says why. This needs the next GLP app version.
 
 **Changed**
+- GLP now stands for Golden Layer Project instead of Gaggiuino Local Profiler, because it works with more than one kind of espresso machine. You do not have to do anything: entity ids, actions, automations and dashboards stay as they are. Only the shown names change, for example the name of the device.
 - Shot Card: the score of the last shot uses the same five colour steps as the GLP app (88, 75, 60 and 45), so a shot looks the same in both.
 
 **Fixed**

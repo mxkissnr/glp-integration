@@ -11,6 +11,7 @@ from homeassistant.components.light import (
     LightEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -51,6 +52,7 @@ class GlpLedLight(GlpEntity[GlpSettingsCoordinator], LightEntity):
     def __init__(self, coordinator: GlpSettingsCoordinator, entry: ConfigEntry) -> None:
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "led", url=_url)
+        self.pin_entity_id(Platform.LIGHT.value)
 
     @property
     def suggested_object_id(self) -> str | None:

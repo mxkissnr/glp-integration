@@ -39,14 +39,14 @@ const KITCHEN_ENTITIES = {
 };
 
 const KITCHEN_DEVICES = {
-  dev_default: { name: 'Gaggiuino Local Profiler' },
+  dev_default: { name: 'Golden Layer Project' },
   dev_kitchen: { name: 'Kitchen' },
   dev_kitchen_2: { name: 'Kitchen 2' },
 };
 
 function kitchenStates(extra = {}) {
   return {
-    [DEFAULT_ID]: { attributes: { friendly_name: 'Gaggiuino Local Profiler Machine Status' } },
+    [DEFAULT_ID]: { attributes: { friendly_name: 'Golden Layer Project Machine Status' } },
     'sensor.kitchen_machine_status': { attributes: { friendly_name: 'Kitchen Machine Status' } },
     'sensor.kitchen_2_machine_status': { attributes: { friendly_name: 'Kitchen 2 Machine Status' } },
     ...extra,
@@ -65,9 +65,9 @@ function registryHass({ states, entities, devices } = {}) {
 test('a renamed device is matched by name_by_user, whatever its entity is called', () => {
   const hass = registryHass({
     devices: {
-      dev_default: { name: 'Gaggiuino Local Profiler' },
-      dev_kitchen: { name: 'Gaggiuino Local Profiler', name_by_user: 'Kitchen' },
-      dev_kitchen_2: { name: 'Gaggiuino Local Profiler', name_by_user: 'Kitchen 2' },
+      dev_default: { name: 'Golden Layer Project' },
+      dev_kitchen: { name: 'Golden Layer Project', name_by_user: 'Kitchen' },
+      dev_kitchen_2: { name: 'Golden Layer Project', name_by_user: 'Kitchen 2' },
     },
   });
   assert.equal(findMachineStatusEntity(hass, 'Kitchen'), 'sensor.kitchen_machine_status');
@@ -81,10 +81,10 @@ test('a translated friendly name ("Maschinenstatus") no longer hides the sensor'
       'sensor.kitchen_machine_status': KITCHEN_ENTITIES['sensor.kitchen_machine_status'],
     },
     states: {
-      [DEFAULT_ID]: { attributes: { friendly_name: 'Gaggiuino Local Profiler Maschinenstatus' } },
+      [DEFAULT_ID]: { attributes: { friendly_name: 'Golden Layer Project Maschinenstatus' } },
       'sensor.kitchen_machine_status': { attributes: { friendly_name: 'Küche Maschinenstatus' } },
     },
-    devices: { dev_default: { name: 'Gaggiuino Local Profiler' }, dev_kitchen: { name: 'Kitchen' } },
+    devices: { dev_default: { name: 'Golden Layer Project' }, dev_kitchen: { name: 'Kitchen' } },
   });
   assert.equal(findMachineStatusEntity(hass), DEFAULT_ID);
   assert.equal(findMachineStatusEntity(hass, 'Kitchen'), 'sensor.kitchen_machine_status');

@@ -1,10 +1,12 @@
-# Gaggiuino Local Profiler — Home Assistant Integration
+# Golden Layer Project — Home Assistant Integration
 
-Bindet den [Gaggiuino Local Profiler](https://github.com/mxkissnr/gaggiuino-local-profiler) als native HA-Entities ein — Maschinenstatus, Shotdaten und Live-Brühstatus direkt in Home Assistant, ohne Cloud.
+*Früher Gaggiuino Local Profiler.*
+
+Bindet den [Golden Layer Project](https://github.com/mxkissnr/gaggiuino-local-profiler) als native HA-Entities ein — Maschinenstatus, Shotdaten und Live-Brühstatus direkt in Home Assistant, ohne Cloud.
 
 ## Voraussetzungen
 
-- [Gaggiuino Local Profiler App](https://github.com/mxkissnr/gaggiuino-local-profiler) installiert und gestartet
+- [Golden Layer Project App](https://github.com/mxkissnr/gaggiuino-local-profiler) installiert und gestartet
 - Home Assistant 2026.8.0 oder neuer
 
 ## Installation
@@ -14,14 +16,14 @@ Bindet den [Gaggiuino Local Profiler](https://github.com/mxkissnr/gaggiuino-loca
 Home Assistant 2026.11 hat HACS durch den eingebauten Marketplace ersetzt, und diese Integration steht in dessen Standardkatalog — ein eigenes Repository ist nicht nötig.
 
 1. **Einstellungen → Marketplace** öffnen
-2. Nach *Gaggiuino Local Profiler* suchen und installieren
+2. Nach *Golden Layer Project* suchen und installieren
 3. Home Assistant neu starten
 
 Eine bestehende HACS-Installation wird beim ersten Start von Home Assistant 2026.11 automatisch übernommen; HACS selbst lässt sich auf 2026.11 oder neuer nicht mehr installieren. Die `hacs.json` bleibt im Repository und bleibt erforderlich, an Installationen mit HACS ändert sich also nichts.
 
 ### Älteres Home Assistant (vor 2026.11): HACS
 
-1. In HACS nach *Gaggiuino Local Profiler* suchen und installieren
+1. In HACS nach *Golden Layer Project* suchen und installieren
 2. Home Assistant neu starten
 
 ### Manuell
@@ -44,7 +46,7 @@ Auf älteren Home Assistant-Versionen bietet HACS die Beta-Versionen weiterhin �
 ## Einrichtung
 
 1. **Einstellungen → Geräte & Dienste → Integration hinzufügen**
-2. Nach *Gaggiuino Local Profiler* suchen
+2. Nach *Golden Layer Project* suchen
 3. Bei Supervisor-Installationen versucht die Einrichtung zuerst, die App automatisch zu erkennen — auch über das interne Container-Netzwerk, ein gemapter Host-Port ist dafür also nicht mehr erforderlich. Gelingt die automatische Erkennung, wird die Integration ohne weitere Eingabe hinzugefügt.
 4. Findet die automatische Erkennung nichts, die URL des GLP-Apps manuell eingeben: `http://localhost:8099`
    > **`localhost` verwenden, nicht `homeassistant.local`** — mDNS-Auflösung schlägt innerhalb von HA OS intermittierend fehl und macht alle Sensoren unavailable. `localhost:8099` funktioniert immer zuverlässig.
@@ -218,7 +220,7 @@ Erkannt aus der Sprache des angemeldeten Home-Assistant-Benutzers, mit der Brows
 
 ## Optionen nach der Einrichtung
 
-**Einstellungen → Geräte & Dienste → Gaggiuino Local Profiler → Konfigurieren**
+**Einstellungen → Geräte & Dienste → Golden Layer Project → Konfigurieren**
 
 | Option | Standard | Beschreibung |
 |---|---|---|
@@ -234,7 +236,7 @@ Entity- und Gerätenamen folgen der Home-Assistant-Sprache: Englisch, Deutsch, S
 
 ### Haupt-Entität (Home Assistant 2026.11+)
 
-Der Sensor *Machine Status* lässt sich als Haupt-Entität des GLP-Geräts markieren: **Einstellungen → Geräte & Dienste → Gaggiuino Local Profiler → Gerät öffnen → Machine Status → Zahnrad-Symbol → oberster Schalter „Haupt-Entität des Geräts (<Gerätename>)"**. Der Sensor zeigt dann den Gerätenamen und nutzt immer den Bereich des Geräts, und beide mitgelieferten Karten finden die Maschine weiterhin. Das Gerät selbst bleibt unverändert.
+Der Sensor *Machine Status* lässt sich als Haupt-Entität des GLP-Geräts markieren: **Einstellungen → Geräte & Dienste → Golden Layer Project → Gerät öffnen → Machine Status → Zahnrad-Symbol → oberster Schalter „Haupt-Entität des Geräts (<Gerätename>)"**. Der Sensor zeigt dann den Gerätenamen und nutzt immer den Bereich des Geräts, und beide mitgelieferten Karten finden die Maschine weiterhin. Das Gerät selbst bleibt unverändert.
 
 ### Verhältnis zu Gaggiuinos eigenen MQTT-Entities
 
@@ -280,9 +282,9 @@ Wer beides aktiviert, sieht scheinbar doppelte Entities (`Machine Live Pressure`
 
 Bei aktiviertem Multi-Machine-Modus (App v2.0.0+) kommt pro zusätzlicher (nicht-Standard-)Maschine automatisch ein `Reachable`-Binary-Sensor auf einem eigenen Gerät hinzu — reachable/on sind aktuell die einzigen Felder, die die App-API (`machines[]`-Registry) pro Zusatzmaschine liefert.
 
-Unter Home Assistant 2026.9 und neuer ist dieses Gerät ein untergeordnetes Gerät (Child Device) des Geräts „Gaggiuino Local Profiler", die Zusatzmaschine erscheint also unter dem Hauptgerät statt daneben. Geräte- und Entity-IDs bleiben unverändert, bestehende Zusatzmaschinen-Geräte werden direkt umgewandelt. Ein Zurückgehen auf v1.34.0 oder älter kann danach die Entities der Zusatzmaschinen nicht mehr anlegen (Home Assistant protokolliert Identifier, die mit denen des Child Devices überlappen), bis diese Geräte gelöscht werden; ein erneutes Upgrade stellt sie wieder her. Ein Zurückgehen auf v1.34.x lässt außerdem die leeren Child Devices „Shots", „Maintenance" und „Preheat" des GLP-Geräts zurück; sie können gelöscht werden. Auf älteren Home-Assistant-Versionen bleibt die Zusatzmaschine ein eigenes, mit dem Hauptgerät verknüpftes Gerät.
+Unter Home Assistant 2026.9 und neuer ist dieses Gerät ein untergeordnetes Gerät (Child Device) des Geräts „Golden Layer Project", die Zusatzmaschine erscheint also unter dem Hauptgerät statt daneben. Geräte- und Entity-IDs bleiben unverändert, bestehende Zusatzmaschinen-Geräte werden direkt umgewandelt. Ein Zurückgehen auf v1.34.0 oder älter kann danach die Entities der Zusatzmaschinen nicht mehr anlegen (Home Assistant protokolliert Identifier, die mit denen des Child Devices überlappen), bis diese Geräte gelöscht werden; ein erneutes Upgrade stellt sie wieder her. Ein Zurückgehen auf v1.34.x lässt außerdem die leeren Child Devices „Shots", „Maintenance" und „Preheat" des GLP-Geräts zurück; sie können gelöscht werden. Auf älteren Home-Assistant-Versionen bleibt die Zusatzmaschine ein eigenes, mit dem Hauptgerät verknüpftes Gerät.
 
-Wird eine Maschine in der App gelöscht, verschwinden ihr Gerät und ihre Entities beim nächsten Update aus Home Assistant — innerhalb des festen Update-Intervalls von 60 s. Eine Maschine, die die App nicht mehr aufführt, lässt sich zusätzlich von Hand auf ihrer Geräteseite löschen; das Gerät „Gaggiuino Local Profiler" und seine Geräte „Shots", „Maintenance" und „Preheat" nicht.
+Wird eine Maschine in der App gelöscht, verschwinden ihr Gerät und ihre Entities beim nächsten Update aus Home Assistant — innerhalb des festen Update-Intervalls von 60 s. Eine Maschine, die die App nicht mehr aufführt, lässt sich zusätzlich von Hand auf ihrer Geräteseite löschen; das Gerät „Golden Layer Project" und seine Geräte „Shots", „Maintenance" und „Preheat" nicht.
 
 Das `machines`-Attribut des `Machine Status`-Sensors der Standardmaschine sowie der `Status`-Sensor jeder Zusatzmaschine (seit v1.29.0) liefern zusätzlich ein `theme`-Attribut — das für die jeweilige Maschine in den App-Einstellungen → Maschinen konfigurierte Farbthema, das die mitgelieferten Lovelace-/Order-Karten lesen, um ihren Kartenkopf passend zur Maschine einzufärben.
 
@@ -369,7 +371,7 @@ Alle Light-/Number-/Switch-/Button-/Select-Entities (Operation Mode, Release Cha
 
 | Entity | Beschreibung |
 |---|---|
-| Update (Gaggiuino Local Profiler) | Reine Versionsanzeige für die App selbst. HAs eigene Supervisor-gestützte `update.<slug>_glp_update`-Entity ist diejenige, die App-Updates tatsächlich installiert — diese hier existiert für Installationen ohne Supervisor (reines Docker), wo es diese native Entity nicht gibt. |
+| Update (Golden Layer Project) | Reine Versionsanzeige für die App selbst. HAs eigene Supervisor-gestützte `update.<slug>_glp_update`-Entity ist diejenige, die App-Updates tatsächlich installiert — diese hier existiert für Installationen ohne Supervisor (reines Docker), wo es diese native Entity nicht gibt. |
 | Firmware (Machine Firmware) | Zeigt, ob eine neuere Firmware-Version für die Espressomaschine selbst verfügbar ist — Vergleich der installierten Version gegen das neueste passende Release im eigenen GitHub-Projekt der Firmware. Unterstützt Installation: Auslösen startet den eigenen OTA-Update-Ablauf der Maschine. Es gibt keine Live-Fortschrittsanzeige während des OTA — `installed_version` zieht nach, sobald die Maschine ihre neue Version beim nächsten Poll meldet. Nur für Gaggiuino-Maschinen; bei GaggiMate liefert der Firmware-Endpunkt der App 501, daher hat die Entity keine Versionen und Home Assistant zeigt sie als „Unbekannt“ an. Kann die App das neueste Release aktuell nicht ermitteln (Maschine nicht erreichbar, GitHub-Rate-Limit), zeigt die Entity die installierte Version als aktuell an statt „Unbekannt“, und der zuletzt bekannte Firmware-Stand bleibt über kurze Maschinen-Ausfälle erhalten; sobald die Prüfung wieder greift, springt sie von selbst auf „Update verfügbar“. |
 
 Der **Besuchen**-Link auf der GLP-Geräteseite öffnet das Webinterface der Espressomaschine selbst (`http://<Maschinen-Hostname>`), und das Gerät zeigt die installierte Firmware-Version der Maschine als Software-Version — beides wird gesetzt, sobald die Maschine mindestens einmal erreichbar war.
@@ -510,7 +512,7 @@ automation:
 
 Die Integration stellt ihre Daten jedem KI-Konversationsagenten zur Verfügung, der Tools unterstützt, zum Beispiel OpenAI, Anthropic, Google Gemini oder ein lokales Ollama-Modell. Der Agent beantwortet dann Fragen zu deinen Espressoshots, den Wartungsaufgaben und der Maschine, in Assist oder in jedem anderen Chat, der den Agenten nutzt.
 
-**So schaltest du es ein:** Öffne die Optionen des Konversationsagenten (Einstellungen > Geräte & Dienste > die KI-Integration > Konfigurieren-Button des Agenten, auch erreichbar über Einstellungen > Sprachassistenten > dein Assistent > der Einstellungs-Button neben dem Konversationsagenten) und setze das Häkchen bei „Gaggiuino Local Profiler (<App-Name>)“ unter „Home Assistant steuern“ (englisch „Control Home Assistant“). Die Option steht neben „Assist“. Pro GLP-App erscheint ein Eintrag, bei einer stabilen und einer DEV-App wählst du also, welche der Agent lesen darf.
+**So schaltest du es ein:** Öffne die Optionen des Konversationsagenten (Einstellungen > Geräte & Dienste > die KI-Integration > Konfigurieren-Button des Agenten, auch erreichbar über Einstellungen > Sprachassistenten > dein Assistent > der Einstellungs-Button neben dem Konversationsagenten) und setze das Häkchen bei „Golden Layer Project (<App-Name>)“ unter „Home Assistant steuern“ (englisch „Control Home Assistant“). Die Option steht neben „Assist“. Pro GLP-App erscheint ein Eintrag, bei einer stabilen und einer DEV-App wählst du also, welche der Agent lesen darf.
 
 | Tool | Beantwortet Fragen wie |
 |---|---|
@@ -523,6 +525,6 @@ Die Tools lesen nur Daten, die die Integration bereits hat; auf diesem Weg läss
 
 ## Diagnose
 
-**Einstellungen → Geräte & Dienste → Gaggiuino Local Profiler → Gerät → Diagnose herunterladen**
+**Einstellungen → Geräte & Dienste → Golden Layer Project → Gerät → Diagnose herunterladen**
 
 Die Diagnosedatei enthält die aktuellen Coordinator-Daten (ohne sensible Informationen) und erleichtert das Melden von Issues.

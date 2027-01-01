@@ -1,1 +1,1 @@
-"""Tests for the Gaggiuino Local Profiler custom integration."""
+"""Tests for the Golden Layer Project custom integration."""
