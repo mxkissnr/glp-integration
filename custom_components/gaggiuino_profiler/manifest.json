@@ -1,6 +1,6 @@
 {
   "domain": "gaggiuino_profiler",
-  "name": "Gaggiuino Local Profiler",
+  "name": "Golden Layer Project",
   "codeowners": ["@mxkissnr"],
   "config_flow": true,
   "dependencies": ["http", "frontend"],

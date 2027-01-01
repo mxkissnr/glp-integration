@@ -418,7 +418,7 @@ class GlpSensor(GlpEntity[GlpDataCoordinator], SensorEntity):
             parent_device_id=parent_device_id,
         )
         self.entity_description = description
-        self.pin_grouped_entity_id(Platform.SENSOR.value)
+        self.pin_entity_id(Platform.SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -473,7 +473,7 @@ class GlpGrinderMaintenanceSensor(GlpEntity[GlpDataCoordinator], SensorEntity):
         super().__init__(
             coordinator, entry, "maint_grinders", group="maintenance", parent_device_id=parent_device_id
         )
-        self.pin_grouped_entity_id(Platform.SENSOR.value)
+        self.pin_entity_id(Platform.SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -504,7 +504,7 @@ class GlpMaintenanceSensor(GlpEntity[GlpDataCoordinator], SensorEntity):
             parent_device_id=parent_device_id,
         )
         self.entity_description = description
-        self.pin_grouped_entity_id(Platform.SENSOR.value)
+        self.pin_entity_id(Platform.SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -539,6 +539,7 @@ class GlpMachineSensor(GlpEntity[GlpMachineCoordinator], SensorEntity):
     ) -> None:
         super().__init__(coordinator, entry, description.key)
         self.entity_description = description
+        self.pin_entity_id(Platform.SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:

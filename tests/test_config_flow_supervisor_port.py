@@ -31,7 +31,7 @@ _ADDONS_LIST_RESPONSE = {
             {"name": "Zigbee2MQTT", "slug": "a0d7b954_zigbee2mqtt"},
             {"name": "AdGuard Home", "slug": "a0d7b954_adguard"},
             {
-                "name": "GLP — Gaggiuino Local Profiler",
+                "name": "GLP — Golden Layer Project",
                 "slug": "5611d8a7_gaggiuino_local_profiler",
             },
             {"name": "Some other profiler", "slug": "9f1c2ab3_local_profiler"},

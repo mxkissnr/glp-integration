@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -74,6 +75,7 @@ class GlpMachineButton(GlpEntity[GlpDataCoordinator], ButtonEntity):
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, description.key, url=_url)
         self.entity_description = description
+        self.pin_entity_id(Platform.BUTTON.value)
 
     @property
     def suggested_object_id(self) -> str | None:

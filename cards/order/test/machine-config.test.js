@@ -63,7 +63,7 @@ test('_findMachineStatusEntity() resolves through the entity registry (#323), na
   const inst = makeInstance({ config: { machine: 'Kitchen' }, states: null });
   inst._hass = {
     states: {
-      'sensor.gaggiuino_local_profiler_machine_status': { attributes: { friendly_name: 'Gaggiuino Local Profiler' } },
+      'sensor.gaggiuino_local_profiler_machine_status': { attributes: { friendly_name: 'Golden Layer Project' } },
       'sensor.kitchen_machine_status': { attributes: { friendly_name: 'Küche Maschinenstatus' } },
     },
     entities: {
@@ -81,7 +81,7 @@ test('_findMachineStatusEntity() resolves through the entity registry (#323), na
       },
     },
     devices: {
-      dev_default: { name: 'Gaggiuino Local Profiler' },
+      dev_default: { name: 'Golden Layer Project' },
       dev_kitchen: { name: 'Kitchen', name_by_user: 'Kitchen' },
     },
   };

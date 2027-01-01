@@ -137,6 +137,7 @@ class IsBrewingSensor(GlpEntity[GlpLiveCoordinator], BinarySensorEntity):
 
     def __init__(self, coordinator: GlpLiveCoordinator, entry: GlpConfigEntry) -> None:
         super().__init__(coordinator, entry, "is_brewing")
+        self.pin_entity_id(Platform.BINARY_SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -181,7 +182,7 @@ class PreheatReadySensor(GlpEntity[GlpDataCoordinator], BinarySensorEntity):
         parent_device_id: str | None = None,
     ) -> None:
         super().__init__(coordinator, entry, "preheat_ready", group="preheat", parent_device_id=parent_device_id)
-        self.pin_grouped_entity_id(Platform.BINARY_SENSOR.value)
+        self.pin_entity_id(Platform.BINARY_SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -201,6 +202,7 @@ class MachineStandbySensor(GlpEntity[GlpDataCoordinator], BinarySensorEntity):
 
     def __init__(self, coordinator: GlpDataCoordinator, entry: GlpConfigEntry) -> None:
         super().__init__(coordinator, entry, "machine_standby")
+        self.pin_entity_id(Platform.BINARY_SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -221,6 +223,7 @@ class SteamSwitchSensor(GlpEntity[GlpMachineCoordinator], BinarySensorEntity):
 
     def __init__(self, coordinator: GlpMachineCoordinator, entry: GlpConfigEntry) -> None:
         super().__init__(coordinator, entry, "steam_switch")
+        self.pin_entity_id(Platform.BINARY_SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -250,6 +253,7 @@ class GlpMachineBinarySensor(GlpEntity[GlpMachineCoordinator], BinarySensorEntit
     ) -> None:
         super().__init__(coordinator, entry, description.key)
         self.entity_description = description
+        self.pin_entity_id(Platform.BINARY_SENSOR.value)
 
     @property
     def suggested_object_id(self) -> str | None:

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
+from homeassistant.const import EntityCategory, Platform, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -184,6 +184,7 @@ class GlpMachineNumber(GlpEntity[GlpSettingsCoordinator], NumberEntity):
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, description.key, url=_url)
         self.entity_description = description
+        self.pin_entity_id(Platform.NUMBER.value)
 
     @property
     def suggested_object_id(self) -> str | None:

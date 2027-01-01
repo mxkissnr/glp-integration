@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "user": {
-        "title": "Mit Gaggiuino Local Profiler verbinden",
-        "description": "Gib die URL deiner Gaggiuino Local Profiler-Instanz ein, inklusive Port (Standardport 8099).",
+        "title": "Mit Golden Layer Project verbinden",
+        "description": "Gib die URL deiner Golden Layer Project-Instanz ein, inklusive Port (Standardport 8099).",
         "data": {
           "url": "GLP-URL"
         }
       },
       "hassio_confirm": {
-        "title": "Gaggiuino Local Profiler gefunden",
+        "title": "Golden Layer Project gefunden",
         "description": "Die App {name} wurde unter {address} gefunden. Integration für diese Adresse hinzufügen?"
       }
     },
@@ -26,7 +26,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Gaggiuino Local Profiler-Optionen",
+        "title": "Golden Layer Project-Optionen",
         "data": {
           "url": "GLP-URL"
         }
@@ -324,7 +324,7 @@
       "message": "Die GLP-App hat ungültige Maschineneinstellungen ({category}) geliefert."
     },
     "no_loaded_entry": {
-      "message": "Es ist kein Eintrag von Gaggiuino Local Profiler geladen. Prüfe, ob die Integration eingerichtet und aktiviert ist."
+      "message": "Es ist kein Eintrag von Golden Layer Project geladen. Prüfe, ob die Integration eingerichtet und aktiviert ist."
     },
     "app_unreachable": {
       "message": "Die GLP-App ist nicht erreichbar. Prüfe, ob sie läuft und von Home Assistant aus erreichbar ist."

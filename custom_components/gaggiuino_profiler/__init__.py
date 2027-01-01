@@ -331,9 +331,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: GlpConfigEntry) -> bool:
     main_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
-        name="Gaggiuino Local Profiler",
+        name="Golden Layer Project",
         manufacturer="Gaggiuino",
-        model="Local Profiler",
+        model="GLP",
     )
 
     entry.runtime_data = GlpRuntimeData(

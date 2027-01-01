@@ -56,7 +56,6 @@ class GlpEntity(CoordinatorEntity[_CoordinatorT]):
     ) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._group = group
         # #191: "Visit" should open the machine's own web UI, and the device
         # should carry the machine firmware version. Both are dynamic (only
         # known once the machine has been reachable) and shared across entities
@@ -76,9 +75,9 @@ class GlpEntity(CoordinatorEntity[_CoordinatorT]):
         if group is None:
             return DeviceInfo(
                 identifiers={(DOMAIN, entry.entry_id)},
-                name="Gaggiuino Local Profiler",
+                name="Golden Layer Project",
                 manufacturer="Gaggiuino",
-                model="Local Profiler",
+                model="GLP",
                 configuration_url=url or entry.data["url"],
             )
         identifiers = {(DOMAIN, f"{entry.entry_id}_group_{group}")}
@@ -93,20 +92,21 @@ class GlpEntity(CoordinatorEntity[_CoordinatorT]):
         return DeviceInfo(
             identifiers=identifiers,
             manufacturer="Gaggiuino",
-            model="Local Profiler",
+            model="GLP",
             translation_key=group,
             via_device=(DOMAIN, entry.entry_id),
         )
 
-    def pin_grouped_entity_id(self, domain: str) -> None:
-        """Keep the entity_id of a grouped entity (#336), call after the
+    def pin_entity_id(self, domain: str) -> None:
+        """Keep the entity_id independent of the device name, call after the
         description/suggested id is set, with the platform's domain.
 
         With `has_entity_name=True` HA derives a fresh entity's object id from
-        the DEVICE name, which for a grouped entity is its child device
-        ("Shots", "Maintenance", "Preheat") instead of the machine ("Gaggiuino
-        Local Profiler"), so a fresh install would get `sensor.shots_shot_count`
-        where an existing install has `sensor.gaggiuino_local_profiler_shot_count`.
+        the DEVICE name: "Golden Layer Project" since #2603 in the app repo, or
+        the child device ("Shots", "Maintenance", "Preheat") of a grouped entity
+        (#336). Cards, automations and docs rely on
+        `sensor.gaggiuino_local_profiler_*`, so a fresh install has to get the
+        same ids as an existing one.
         Setting `entity_id` before the entity is added makes HA treat it as the
         suggested object id instead: the installed `helpers/entity_platform.py`
         (`_async_add_entity`) routes a preset `entity_id` into
@@ -114,8 +114,6 @@ class GlpEntity(CoordinatorEntity[_CoordinatorT]):
         through `async_get_available_entity_id()` -- so collisions are
         de-duplicated exactly as before.
         """
-        if self._group is None:
-            return
         object_id = self.suggested_object_id
         if object_id:
             self.entity_id = f"{domain}.gaggiuino_local_profiler_{object_id}"
@@ -153,7 +151,7 @@ class GlpAdditionalMachineEntity(CoordinatorEntity[_CoordinatorT]):
                 identifiers=identifiers,
                 name=machine_name,
                 manufacturer="Gaggiuino",
-                model="Local Profiler (additional machine)",
+                model="GLP (additional machine)",
                 configuration_url=entry.data["url"],
                 via_device=(DOMAIN, entry.entry_id),
             )

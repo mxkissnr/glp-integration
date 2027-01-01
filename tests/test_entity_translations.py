@@ -324,7 +324,7 @@ def test_device_info_carries_the_group_translation_key() -> None:
                 expected = dr.DeviceInfo(
                     identifiers=identifiers,
                     manufacturer="Gaggiuino",
-                    model="Local Profiler",
+                    model="GLP",
                     translation_key=group,
                     via_device=(DOMAIN, "test_entry"),
                 )

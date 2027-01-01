@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -87,6 +87,7 @@ class GlpProfileSelect(GlpEntity[GlpDataCoordinator], SelectEntity):
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "profile", url=_url)
         self._machine_coordinator = machine_coordinator
+        self.pin_entity_id(Platform.SELECT.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -140,6 +141,7 @@ class GlpOperationModeSelect(GlpEntity[GlpMachineCoordinator], SelectEntity):
     def __init__(self, coordinator: GlpMachineCoordinator, entry: ConfigEntry) -> None:
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "operation_mode", url=_url)
+        self.pin_entity_id(Platform.SELECT.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -192,6 +194,7 @@ class GlpReleaseChannelSelect(GlpEntity[GlpSettingsCoordinator], SelectEntity):
     def __init__(self, coordinator: GlpSettingsCoordinator, entry: ConfigEntry) -> None:
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "release_channel", url=_url)
+        self.pin_entity_id(Platform.SELECT.value)
 
     @property
     def suggested_object_id(self) -> str | None:

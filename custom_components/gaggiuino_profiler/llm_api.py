@@ -278,7 +278,7 @@ def async_register_llm_api(hass: HomeAssistant, entry: ConfigEntry) -> Callable[
     api = GlpLlmApi(
         hass=hass,
         id=f"{DOMAIN}-{entry.entry_id}",
-        name=f"Gaggiuino Local Profiler ({entry.title})",
+        name=f"Golden Layer Project ({entry.title})",
         entry=entry,
     )
     return llm.async_register_api(hass, api)

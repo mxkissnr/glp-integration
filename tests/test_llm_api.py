@@ -150,7 +150,7 @@ async def test_registers_one_api_per_entry(
     apis = {api.id: api for api in llm.async_get_apis(hass)}
     api_id = f"{DOMAIN}-{entry.entry_id}"
     assert api_id in apis
-    assert apis[api_id].name == f"Gaggiuino Local Profiler ({entry.title})"
+    assert apis[api_id].name == f"Golden Layer Project ({entry.title})"
 
     instance = await _instance(hass, entry)
     assert sorted(tool.name for tool in instance.tools) == sorted(TOOL_NAMES)
