@@ -44,9 +44,32 @@ function matchMachineStatusEntity(
   const exact = candidates.find(id =>
     hasExactStatusId(id, needleSlug) || hasExactFriendlyName(id, hass, needle));
   if (exact) return exact;
+  if (additionalMachine(hass, machine)) return undefined;
   return candidates.find(id =>
     (hass.states[id]?.attributes?.friendly_name as string)?.toLowerCase().includes(needle) ||
     id.toLowerCase().includes(needleSlug));
+}
+
+// The app's machines[] entry when `machine` names, by exact name or id, one of
+// its additional (non-default) machines; null otherwise. Only the default
+// machine has a *_machine_status entity with shots, live values and a switch,
+// so a card for an additional machine must not fall back to it: it would show
+// and switch the wrong machine.
+function additionalMachine(hass: MachineHass | null | undefined, machine: unknown): MachineEntry | null {
+  if (!hass || !machine) return null;
+  const needle = String(machine).toLowerCase();
+  let found: MachineEntry | null = null;
+  for (const id of Object.keys(hass.states)) {
+    if (!id.endsWith('_machine_status')) continue;
+    const list = hass.states[id]?.attributes?.machines;
+    if (!Array.isArray(list)) continue;
+    for (const m of list as MachineEntry[]) {
+      if (String(m.name || '').toLowerCase() !== needle && String(m.id) !== needle) continue;
+      if (m.isDefault) return null;
+      found = m;
+    }
+  }
+  return found;
 }
 
 // Reads this card's own machine's entry out of `hass` state's `machines[]`
@@ -139,7 +162,8 @@ function registryDeviceName(hass: MachineHass, entry: MachineRegistryEntry): str
 // Matching a configured `machine` runs in that order: the device's name
 // (renamed devices included) first, then the pre-existing name/id match over
 // the registered ids — exact id or friendly name, then the contains-match.
-// An unmatched `machine` still ends on a real machine (the first
+// An additional machine of the app has no such entity and yields undefined
+// (additionalMachine()). Any other unmatched `machine` still ends on a real machine (the first
 // Gaggiuino-named status entity, else the first registration), so a stale or
 // misspelt option never leaves the card without one. Without `machine` the
 // first registration in entity-id order answers, which is the same
@@ -173,6 +197,7 @@ function matchByFriendlyName(hass: MachineHass, machine?: unknown, known?: strin
   if (machine) {
     const matched = matchMachineStatusEntity(hass, candidates, machine);
     if (matched) return matched;
+    if (additionalMachine(hass, machine)) return undefined;
   }
   const found = candidates.find(id =>
     (hass.states[id]?.attributes?.friendly_name as string)?.toLowerCase().includes('gaggiuino'));
@@ -182,6 +207,7 @@ function matchByFriendlyName(hass: MachineHass, machine?: unknown, known?: strin
 export {
   matchMachineStatusEntity,
   findMachineStatusEntity,
+  additionalMachine,
   appMachineEntry,
   appMachineTheme,
   appMachineType,

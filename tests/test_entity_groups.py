@@ -164,9 +164,9 @@ async def test_upgrade_keeps_entity_ids_and_moves_the_entities_to_the_group_devi
     main_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
-        name="Gaggiuino Local Profiler",
+        name="Golden Layer Project",
         manufacturer="Gaggiuino",
-        model="Local Profiler",
+        model="GLP",
     )
     registry = er.async_get(hass)
     moved = {

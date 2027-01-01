@@ -11,7 +11,7 @@ import { T, TIn, SUPPORTED_LANGS, setLang, getLang } from './i18n.ts';
 import { roastAgeDays, esc, safeUrl, parseTs, THEME_PRESETS, HEX_COLOR_RE } from './helpers.ts';
 import { MACHINE_ICON_MINI, ICONS } from './icons.ts';
 import { applySemanticColorContrast } from '../../shared/contrast.ts';
-import { appMachineEntry, appMachineTheme, appMachineType, findMachineStatusEntity } from '../../shared/machine.ts';
+import { additionalMachine, appMachineEntry, appMachineTheme, appMachineType, findMachineStatusEntity } from '../../shared/machine.ts';
 import { moreInfo, toast, haptic } from '../../shared/ha-events.ts';
 import { GlpSheet } from '../../shared/sheet.ts';
 import type { GlpSheetContent } from '../../shared/sheet.ts';
@@ -24,7 +24,7 @@ import type {
 } from './types.ts';
 // Bumped only in a release — a feature or fix PR leaves this alone (see
 // cards/CLAUDE.md and the PR template). Logged on startup below.
-const GLP_CARD_VERSION = '2.23.2';
+const GLP_CARD_VERSION = '2.24.0';
 
 // Fallback for a ready-by Set/Cancel whose sensor confirmation never lands
 // (#214). The optimistic value is cleared the moment _readReadyBy() sees the
@@ -151,7 +151,7 @@ interface ViewModel {
   animateChart: boolean;
   lmTiles: LmTile[];
   score: number | null;
-  scoreCls: 'high' | 'mid' | 'low' | '';
+  scoreCls: 'great' | 'good' | 'ok' | 'low' | 'bad' | '';
   verdictWord: string;
 }
 
@@ -341,7 +341,6 @@ class GlpCard extends HTMLElement {
           const hhmm = target.toLocaleTimeString(this._locale(), { hour: '2-digit', minute: '2-digit' });
           this._callService('gaggiuino_profiler', 'set_ready_by', {
             target_time: target.toISOString(),
-            ...(this._config?.machine != null ? { machine: this._config.machine } : {}),
           }, () => {
             toast(this, T('toast_ready_by', hhmm));
             haptic(this, 'success');
@@ -356,9 +355,7 @@ class GlpCard extends HTMLElement {
       if ((e.target as Element).closest('[data-action="cancel-ready-by"]')) {
         e.stopPropagation();
         if (this._hass) {
-          this._callService('gaggiuino_profiler', 'set_ready_by', {
-            ...(this._config?.machine != null ? { machine: this._config.machine } : {}),
-          }, () => {
+          this._callService('gaggiuino_profiler', 'set_ready_by', {}, () => {
             haptic(this, 'success');
           }, () => this._clearPendingReadyBy());
           this._pendingReadyByTargetAt = false;   // optimistic: show the picker immediately until the sensor confirms
@@ -596,7 +593,10 @@ class GlpCard extends HTMLElement {
   // A long press on the header opens the machine itself: its switch entity
   // when one is configured, the status sensor otherwise.
   _longPressHeader(): void {
-    moreInfo(this, this._switchEntity || this._resolvePrefix() + 'machine_status');
+    const prefix = this._resolvePrefix();
+    // An additional machine's own sensor is `machine_<id>_status`.
+    const status = [`${prefix}machine_status`, `${prefix}status`].find(id => this._hass?.states[id]);
+    moreInfo(this, this._switchEntity || status || `${prefix}machine_status`);
     haptic(this, 'selection');
   }
 
@@ -700,7 +700,10 @@ class GlpCard extends HTMLElement {
     return String(this._hass?.locale?.language || this._hass?.language || getLang());
   }
 
-  _buildReadyByHtml(targetAt: Date | null, plannedAt: Date | null): TemplateResult {
+  // The app schedules ready-by for its default machine only, so a card for an
+  // additional machine offers none.
+  _buildReadyByHtml(targetAt: Date | null, plannedAt: Date | null): TemplateResult | typeof nothing {
+    if (additionalMachine(this._hass, this._config?.machine)) return nothing;
     if (targetAt) {
       const hhmm = targetAt.toLocaleTimeString(this._locale(), { hour: '2-digit', minute: '2-digit' });
       return html`<div class="ready-by ready-by-set">
@@ -1286,13 +1289,25 @@ class GlpCard extends HTMLElement {
     const matched = findMachineStatusEntity(this._hass, this._config?.machine, candidates);
     const prefix = matched
       ? matched.replace(/machine_status$/, '')
-      : 'sensor.gaggiuino_local_profiler_';
+      : this._additionalPrefix() ?? 'sensor.gaggiuino_local_profiler_';
     this._prefixStates = states;
     this._prefixEntities = this._hass!.entities;
     this._prefixDevices = this._hass!.devices;
     this._prefixConfig = this._config;
     this._prefixValue = prefix;
     return prefix;
+  }
+
+  // An additional machine only has its own `machine_<id>_status` entity (and
+  // `..._reachable`); reading under that prefix leaves everything else empty
+  // instead of showing the default machine's values.
+  _additionalPrefix(): string | null {
+    const extra = additionalMachine(this._hass, this._config?.machine);
+    if (!extra) return null;
+    const tail = `machine_${extra.id}_status`;
+    const own = this._stateKeys().find(id =>
+      id.startsWith('sensor.') && (id.endsWith(`_${tail}`) || id.endsWith(`.${tail}`)));
+    return own ? own.replace(/status$/, '') : `sensor.machine_${extra.id}_`;
   }
 
   // The app's machines[] entry, cached like _resolvePrefix(): appMachineEntry()
@@ -1346,6 +1361,12 @@ class GlpCard extends HTMLElement {
     const task = GlpCard.MAINT_TASKS.find(([old]) => old === suffix);
     if (task) return this._s(task[1]);
     return suffix === GlpCard.MAINT_GRINDERS[0] ? this._s(GlpCard.MAINT_GRINDERS[1]) : undefined;
+  }
+
+  // Same for three last-shot sensors: older installs kept the display-name id,
+  // newer ones carry the sensor's key.
+  _lastShotId(older: string, current: string): string {
+    return this._s(older) ? older : current;
   }
 
   _val(suffix: string, fallback: string | null = '—'): string | null {
@@ -1568,6 +1589,11 @@ class GlpCard extends HTMLElement {
     if (resolvedSwitch && resolvedSwitch !== this._switchEntity) {
       this._switchEntity = resolvedSwitch;
       localStorage.setItem(this._switchStorageKey(), resolvedSwitch);
+    } else if (!resolvedSwitch && this._switchEntity && !this._config.entity_prefix &&
+        additionalMachine(this._hass, this._config.machine)) {
+      // Earlier versions remembered the default machine's switch here.
+      this._switchEntity = null;
+      localStorage.removeItem(this._switchStorageKey());
     }
     const switchState = this._switchEntity ? this._hass!.states[this._switchEntity] : null;
     // Derived from preheat_elapsed (restart-safe, persisted by the add-on),
@@ -1651,13 +1677,13 @@ class GlpCard extends HTMLElement {
       : this._num('last_shot_duration', 1);
     const weight = shotObj != null
       ? (shotObj.yield_g  != null ? shotObj.yield_g.toFixed(1)  : null)
-      : this._num('last_shot_yield', 1);
+      : this._num(this._lastShotId('last_shot_yield', 'last_shot_weight'), 1);
     const ratio = shotObj != null
       ? (shotObj.ratio    != null ? shotObj.ratio.toFixed(2)    : null)
-      : this._num('last_shot_brew_ratio', 2);
+      : this._num(this._lastShotId('last_shot_brew_ratio', 'last_shot_ratio'), 2);
     const pressure = shotObj != null
       ? (shotObj.pressure != null ? shotObj.pressure.toFixed(1) : null)
-      : this._num('last_shot_avg_pressure', 1);
+      : this._num(this._lastShotId('last_shot_avg_pressure', 'last_shot_pressure'), 1);
     const rating = shotObj != null
       ? (shotObj.rating || null)
       : (() => { const v = parseInt(this._val('last_shot_rating', null) as string); return (!isNaN(v) && v >= 1 && v <= 5) ? v : null; })();
@@ -1745,16 +1771,13 @@ class GlpCard extends HTMLElement {
     const lmTiles = lmTileCandidates.filter((t): t is LmTile => t !== null);
 
     // ── shot section ─────────────────────────────────────────────────────────
-    // Score ring → typographic verdict (#120): thresholds intentionally
-    // UNCHANGED from before this pass (80/55 on the 0-100 `score` field, not
-    // the redesign brief's 90/70 — that figure describes the app-level
-    // achievement scale, a different metric; changing this card's actual
-    // scoring boundary would be a behavior change outside a visual redesign,
-    // so it stays exactly as it was). Only the presentation changed: number
-    // + word instead of a ringed circle.
+    // Same five steps as the GLP app (SCORE_STEPS in its utils.ts), so a shot
+    // has the same colour in both. The words stay at three.
     const score = shotObj?.score ?? null;
-    const scoreCls = score == null ? '' : score >= 80 ? 'high' : score >= 55 ? 'mid' : 'low';
-    const verdictWord = { high: T('verdict_high'), mid: T('verdict_mid'), low: T('verdict_low') }[scoreCls as 'high' | 'mid' | 'low'];
+    const scoreCls = score == null ? ''
+      : score >= 88 ? 'great' : score >= 75 ? 'good' : score >= 60 ? 'ok' : score >= 45 ? 'low' : 'bad';
+    const verdictWord = scoreCls === '' ? ''
+      : T(scoreCls === 'great' ? 'verdict_high' : scoreCls === 'good' || scoreCls === 'ok' ? 'verdict_mid' : 'verdict_low');
 
     return Object.assign(vm, {
       totalShots, shotObj,
@@ -2134,7 +2157,7 @@ else customElements.whenDefined('home-assistant').then(define);
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: 'glp-card', name: 'GLP Shot Card',
-  description: 'Shows the last espresso shot from Gaggiuino Local Profiler',
+  description: 'Shows the last espresso shot from Golden Layer Project',
   preview: false,
   documentationURL: 'https://github.com/mxkissnr/glp-integration/blob/main/DOCS.md#shot-card',
 });

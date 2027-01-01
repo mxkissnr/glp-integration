@@ -10,7 +10,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+    AiohttpClientMockResponse,
+)
+from yarl import URL
 
 from custom_components.gaggiuino_profiler.const import DOMAIN
 from tests.common import mock_all_coordinator_endpoints
@@ -135,3 +139,24 @@ async def test_ready_by_sensors_are_none_when_not_scheduled(
     target_entry = _entity_by_unique_id(hass, f"{entry.entry_id}_preheat_ready_by_target_at")
     target_state = hass.states.get(target_entry.entity_id)
     assert target_state.state == "unknown"
+
+
+async def test_actions_retry_once_with_a_fresh_token(
+    hass: HomeAssistant, strict_aioclient_mock: AiohttpClientMocker
+) -> None:
+    """After a restore the cached token is stale; the first call must still work."""
+    _, url = await _setup_entry(hass, strict_aioclient_mock)
+    for path, service, data in (
+        ("/api/preheat/ready-by", "set_ready_by", {}),
+        ("/api/maintenance/backflush/done", "maintenance_done", {"task": "backflush"}),
+    ):
+        answers = [401, 200]
+
+        async def answer(
+            method: str, called_url: URL, _data: object, answers: list[int] = answers
+        ) -> AiohttpClientMockResponse:
+            return AiohttpClientMockResponse(method, called_url, status=answers.pop(0), json={})
+
+        strict_aioclient_mock.post(f"{url}{path}", side_effect=answer)
+        await hass.services.async_call(DOMAIN, service, data, blocking=True)
+        assert answers == []

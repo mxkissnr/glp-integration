@@ -142,3 +142,90 @@ test('a needle that only matches partially still resolves, so existing setups ke
   });
   assert.equal(inst._resolvePrefix(), 'sensor.kitchen_gaggimate_');
 });
+
+// An additional machine of the app has no *_machine_status entity. The card
+// must not fall back to the default machine's values and power switch.
+const EXTRA_STATES = {
+  'switch.default': { state: 'on' },
+  [`${P}machine_status`]: {
+    state: 'online',
+    attributes: {
+      friendly_name: 'Gaggiuino Machine Status',
+      switch_entity: 'switch.default',
+      recent_shots: [{ id: 7, profile: 'Default machine shot', yield_g: 36 }],
+      machines: [
+        { id: 1, name: 'Gaggiuino', isDefault: true },
+        { id: 2, name: 'Office', isDefault: false },
+      ],
+    },
+  },
+  'sensor.office_machine_2_status': { state: 'configured', attributes: {} },
+};
+
+for (const machine of ['Office', 2]) {
+  test(`machine ${machine} (additional) shows neither the default machine's shot nor its switch`, () => {
+    window.localStorage.clear();
+    // What earlier versions stored for this card.
+    const key = `glp_switch_entity_${String(machine).toLowerCase()}`;
+    window.localStorage.setItem(key, 'switch.default');
+
+    const card = renderCard({ machine }, { language: 'en', states: EXTRA_STATES });
+
+    assert.equal(card._resolvePrefix(), 'sensor.office_machine_2_');
+    assert.equal(card._switchEntity, null);
+    assert.equal(window.localStorage.getItem(key), null);
+    assert.equal(powerButton(card), null);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /Default machine shot/);
+  });
+}
+
+test('an additional machine keeps a switch set in the card configuration', () => {
+  window.localStorage.clear();
+  const card = renderCard({ machine: 'Office', switch_entity: 'switch.office' },
+    { language: 'en', states: { ...EXTRA_STATES, 'switch.office': { state: 'on' } } });
+  assert.equal(card._switchEntity, 'switch.office');
+  assert.ok(powerButton(card));
+});
+
+test('the default machine by name or id, and an unknown name, still resolve as before', () => {
+  for (const machine of ['Gaggiuino', 1, 'Nowhere']) {
+    const inst = makeInstance({ config: { machine }, states: EXTRA_STATES });
+    assert.equal(inst._resolvePrefix(), P, String(machine));
+  }
+});
+
+// The app schedules ready-by for its default machine only.
+const OFF_STATES = { ...EXTRA_STATES, 'switch.default': { state: 'off' }, 'switch.office': { state: 'off' } };
+
+test('ready-by on a card with a machine name sends no machine, which the action would reject', () => {
+  window.localStorage.clear();
+  const card = renderCard({ machine: 'Gaggiuino' }, { language: 'en', states: OFF_STATES });
+  const calls = [];
+  card._callService = (...args) => { calls.push(args); };
+  const input = card.shadowRoot.getElementById('glp-readyby-input');
+  assert.ok(input);
+  input.value = '07:30';
+  card.shadowRoot.querySelector('[data-action="set-ready-by"]').dispatchEvent(new window.Event('click', { bubbles: true }));
+  clearTimeout(card._pendingReadyByTimer);
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(Object.keys(calls[0][2]), ['target_time']);
+});
+
+test('a card for an additional machine offers no ready-by, it would schedule the default machine', () => {
+  window.localStorage.clear();
+  const card = renderCard({ machine: 'Office', switch_entity: 'switch.office' }, { language: 'en', states: OFF_STATES });
+  assert.ok(powerButton(card));
+  assert.ok(!card.shadowRoot.querySelector('[data-action="set-ready-by"]'));
+});
+
+test('the last-shot values are found under both the older and the current entity ids', () => {
+  const P = 'sensor.gaggiuino_local_profiler_';
+  const read = (states) => {
+    const card = renderCard({}, { language: 'en', states: { ...EXTRA_STATES, ...states } });
+    return ['yield', 'brew_ratio', 'avg_pressure'].map((older, i) =>
+      card._val(card._lastShotId(`last_shot_${older}`, `last_shot_${['weight', 'ratio', 'pressure'][i]}`)));
+  };
+  assert.deepEqual(read({ [`${P}last_shot_weight`]: { state: '36' }, [`${P}last_shot_ratio`]: { state: '2' }, [`${P}last_shot_pressure`]: { state: '9' } }), ['36', '2', '9']);
+  assert.deepEqual(read({ [`${P}last_shot_yield`]: { state: '37' }, [`${P}last_shot_brew_ratio`]: { state: '3' }, [`${P}last_shot_avg_pressure`]: { state: '8' } }), ['37', '3', '8']);
+});

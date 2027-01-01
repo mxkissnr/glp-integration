@@ -67,8 +67,9 @@ class _FakeSession:
         payload = {"apiToken": token} if token else {}
         return _FakeRequest(_FakeResponse(payload=payload))
 
-    def post(
+    def request(
         self,
+        method: str,
         url: str,
         *,
         json: dict | None = None,

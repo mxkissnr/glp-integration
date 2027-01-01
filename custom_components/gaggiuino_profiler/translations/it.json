@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connetti a Gaggiuino Local Profiler",
-        "description": "Inserisci l'URL della tua istanza Gaggiuino Local Profiler, incluso il numero di porta (porta predefinita 8099).",
+        "title": "Connetti a Golden Layer Project",
+        "description": "Inserisci l'URL della tua istanza Golden Layer Project, incluso il numero di porta (porta predefinita 8099).",
         "data": {
           "url": "URL GLP"
         }
       },
       "hassio_confirm": {
-        "title": "Gaggiuino Local Profiler trovato",
+        "title": "Golden Layer Project trovato",
         "description": "L'app {name} è stata trovata su {address}. Aggiungere l'integrazione per questo indirizzo?"
       }
     },
@@ -26,7 +26,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Opzioni di Gaggiuino Local Profiler",
+        "title": "Opzioni di Golden Layer Project",
         "data": {
           "url": "URL GLP"
         }
@@ -324,10 +324,16 @@
       "message": "L'app GLP ha restituito impostazioni della macchina non valide ({category})."
     },
     "no_loaded_entry": {
-      "message": "Nessuna voce di Gaggiuino Local Profiler è caricata. Verifica che l'integrazione sia configurata e attivata."
+      "message": "Nessuna voce di Golden Layer Project è caricata. Verifica che l'integrazione sia configurata e attivata."
     },
     "app_unreachable": {
       "message": "Impossibile raggiungere l'app GLP. Verifica che sia in esecuzione e raggiungibile da Home Assistant."
+    },
+    "machine_control_disabled": {
+      "message": "Il controllo della macchina è disattivato nell'app GLP. Attivalo nelle impostazioni dell'app per cambiare la modalità operativa da Home Assistant."
+    },
+    "machine_not_ready": {
+      "message": "La macchina non ha cambiato la modalità operativa: è occupata, non è pronta, non è connessa o il suo firmware è precedente alla v1.9.0."
     },
     "app_request_rejected": {
       "message": "L'app GLP ha rifiutato la richiesta (stato HTTP {status})."

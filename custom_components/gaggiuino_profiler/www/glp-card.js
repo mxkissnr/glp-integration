@@ -1826,9 +1826,11 @@ ${SHEET_STYLES}
   .verdict-num { font-size: var(--glp-fs-4); font-weight: 700; line-height: 1; color: var(--text); }
   .verdict-sep { font-size: var(--glp-fs-2); color: var(--sub); }
   .verdict-word { font-size: var(--glp-fs-2); color: var(--sub); }
-  .verdict.high .verdict-num, .verdict.high .verdict-word { color: var(--green); }
-  .verdict.mid  .verdict-num, .verdict.mid  .verdict-word { color: var(--amber); }
-  .verdict.low  .verdict-num, .verdict.low  .verdict-word { color: var(--accent); }
+  .verdict.great :is(.verdict-num, .verdict-word) { color: var(--green); }
+  .verdict.good  :is(.verdict-num, .verdict-word) { color: color-mix(in srgb, var(--green), var(--amber)); }
+  .verdict.ok    :is(.verdict-num, .verdict-word) { color: var(--amber); }
+  .verdict.low   :is(.verdict-num, .verdict-word) { color: color-mix(in srgb, var(--amber), var(--accent)); }
+  .verdict.bad   :is(.verdict-num, .verdict-word) { color: var(--accent); }
   .shot-profile {
     font-size: var(--glp-fs-5);
     font-weight: 800;
@@ -3192,9 +3194,27 @@ ${SHEET_STYLES}
     const needleSlug = needle.replace(/\s+/g, "_");
     const exact = candidates.find((id) => hasExactStatusId(id, needleSlug) || hasExactFriendlyName(id, hass, needle));
     if (exact) return exact;
+    if (additionalMachine(hass, machine)) return void 0;
     return candidates.find((id) => hass.states[id]?.attributes?.friendly_name?.toLowerCase().includes(needle) || id.toLowerCase().includes(needleSlug));
   }
   __name(matchMachineStatusEntity, "matchMachineStatusEntity");
+  function additionalMachine(hass, machine) {
+    if (!hass || !machine) return null;
+    const needle = String(machine).toLowerCase();
+    let found = null;
+    for (const id of Object.keys(hass.states)) {
+      if (!id.endsWith("_machine_status")) continue;
+      const list = hass.states[id]?.attributes?.machines;
+      if (!Array.isArray(list)) continue;
+      for (const m2 of list) {
+        if (String(m2.name || "").toLowerCase() !== needle && String(m2.id) !== needle) continue;
+        if (m2.isDefault) return null;
+        found = m2;
+      }
+    }
+    return found;
+  }
+  __name(additionalMachine, "additionalMachine");
   function appMachineEntry(hass, machine) {
     if (!hass) return null;
     const statusIds = Object.keys(hass.states).filter((id) => id.endsWith("_machine_status"));
@@ -3263,6 +3283,7 @@ ${SHEET_STYLES}
     if (machine) {
       const matched = matchMachineStatusEntity(hass, candidates, machine);
       if (matched) return matched;
+      if (additionalMachine(hass, machine)) return void 0;
     }
     const found = candidates.find((id) => hass.states[id]?.attributes?.friendly_name?.toLowerCase().includes("gaggiuino"));
     return found || candidates[0];
@@ -3438,7 +3459,7 @@ ${SHEET_STYLES}
   __name(metricLineHtml, "metricLineHtml");
 
   // shot/src/glp-card.ts
-  var GLP_CARD_VERSION = "2.23.2";
+  var GLP_CARD_VERSION = "2.24.0";
   var READY_BY_PENDING_FALLBACK_MS = 6e4;
   var HEADER_LONG_PRESS_MS = 500;
   var HEADER_PRESS_MOVE_PX = 10;
@@ -3540,8 +3561,7 @@ ${SHEET_STYLES}
           if (this._hass && target) {
             const hhmm = target.toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit" });
             this._callService("gaggiuino_profiler", "set_ready_by", {
-              target_time: target.toISOString(),
-              ...this._config?.machine != null ? { machine: this._config.machine } : {}
+              target_time: target.toISOString()
             }, () => {
               toast(this, T2("toast_ready_by", hhmm));
               haptic(this, "success");
@@ -3559,9 +3579,7 @@ ${SHEET_STYLES}
         if (e6.target.closest('[data-action="cancel-ready-by"]')) {
           e6.stopPropagation();
           if (this._hass) {
-            this._callService("gaggiuino_profiler", "set_ready_by", {
-              ...this._config?.machine != null ? { machine: this._config.machine } : {}
-            }, () => {
+            this._callService("gaggiuino_profiler", "set_ready_by", {}, () => {
               haptic(this, "success");
             }, () => this._clearPendingReadyBy());
             this._pendingReadyByTargetAt = false;
@@ -3771,7 +3789,9 @@ ${SHEET_STYLES}
     // A long press on the header opens the machine itself: its switch entity
     // when one is configured, the status sensor otherwise.
     _longPressHeader() {
-      moreInfo(this, this._switchEntity || this._resolvePrefix() + "machine_status");
+      const prefix = this._resolvePrefix();
+      const status = [`${prefix}machine_status`, `${prefix}status`].find((id) => this._hass?.states[id]);
+      moreInfo(this, this._switchEntity || status || `${prefix}machine_status`);
       haptic(this, "selection");
     }
     // Tapping a live value opens that entity's history.
@@ -3856,7 +3876,10 @@ ${SHEET_STYLES}
     _locale() {
       return String(this._hass?.locale?.language || this._hass?.language || getLang());
     }
+    // The app schedules ready-by for its default machine only, so a card for an
+    // additional machine offers none.
     _buildReadyByHtml(targetAt, plannedAt) {
+      if (additionalMachine(this._hass, this._config?.machine)) return A;
       if (targetAt) {
         const hhmm = targetAt.toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit" });
         return b2`<div class="ready-by ready-by-set">
@@ -4388,13 +4411,23 @@ ${SHEET_STYLES}
       }
       const candidates = this._stateKeys().filter((id) => id.endsWith("_machine_status"));
       const matched = findMachineStatusEntity(this._hass, this._config?.machine, candidates);
-      const prefix = matched ? matched.replace(/machine_status$/, "") : "sensor.gaggiuino_local_profiler_";
+      const prefix = matched ? matched.replace(/machine_status$/, "") : this._additionalPrefix() ?? "sensor.gaggiuino_local_profiler_";
       this._prefixStates = states;
       this._prefixEntities = this._hass.entities;
       this._prefixDevices = this._hass.devices;
       this._prefixConfig = this._config;
       this._prefixValue = prefix;
       return prefix;
+    }
+    // An additional machine only has its own `machine_<id>_status` entity (and
+    // `..._reachable`); reading under that prefix leaves everything else empty
+    // instead of showing the default machine's values.
+    _additionalPrefix() {
+      const extra = additionalMachine(this._hass, this._config?.machine);
+      if (!extra) return null;
+      const tail = `machine_${extra.id}_status`;
+      const own = this._stateKeys().find((id) => id.startsWith("sensor.") && (id.endsWith(`_${tail}`) || id.endsWith(`.${tail}`)));
+      return own ? own.replace(/status$/, "") : `sensor.machine_${extra.id}_`;
     }
     // The app's machines[] entry, cached like _resolvePrefix(): appMachineEntry()
     // rescans every *_machine_status key on each call, and the render asks for it
@@ -4444,6 +4477,11 @@ ${SHEET_STYLES}
       const task = _GlpCard.MAINT_TASKS.find(([old]) => old === suffix);
       if (task) return this._s(task[1]);
       return suffix === _GlpCard.MAINT_GRINDERS[0] ? this._s(_GlpCard.MAINT_GRINDERS[1]) : void 0;
+    }
+    // Same for three last-shot sensors: older installs kept the display-name id,
+    // newer ones carry the sensor's key.
+    _lastShotId(older, current) {
+      return this._s(older) ? older : current;
     }
     _val(suffix, fallback = "—") {
       const s4 = this._s(suffix);
@@ -4646,6 +4684,9 @@ ${SHEET_STYLES}
       if (resolvedSwitch && resolvedSwitch !== this._switchEntity) {
         this._switchEntity = resolvedSwitch;
         localStorage.setItem(this._switchStorageKey(), resolvedSwitch);
+      } else if (!resolvedSwitch && this._switchEntity && !this._config.entity_prefix && additionalMachine(this._hass, this._config.machine)) {
+        this._switchEntity = null;
+        localStorage.removeItem(this._switchStorageKey());
       }
       const switchState = this._switchEntity ? this._hass.states[this._switchEntity] : null;
       const uptimePreheatEl = parseFloat(this._val("preheat_elapsed", null));
@@ -4706,9 +4747,9 @@ ${SHEET_STYLES}
       const grinder = shotObj?.grinder ?? null;
       const grind = shotObj?.grind ?? null;
       const duration = shotObj != null ? shotObj.duration != null ? shotObj.duration.toFixed(1) : null : this._num("last_shot_duration", 1);
-      const weight = shotObj != null ? shotObj.yield_g != null ? shotObj.yield_g.toFixed(1) : null : this._num("last_shot_yield", 1);
-      const ratio = shotObj != null ? shotObj.ratio != null ? shotObj.ratio.toFixed(2) : null : this._num("last_shot_brew_ratio", 2);
-      const pressure = shotObj != null ? shotObj.pressure != null ? shotObj.pressure.toFixed(1) : null : this._num("last_shot_avg_pressure", 1);
+      const weight = shotObj != null ? shotObj.yield_g != null ? shotObj.yield_g.toFixed(1) : null : this._num(this._lastShotId("last_shot_yield", "last_shot_weight"), 1);
+      const ratio = shotObj != null ? shotObj.ratio != null ? shotObj.ratio.toFixed(2) : null : this._num(this._lastShotId("last_shot_brew_ratio", "last_shot_ratio"), 2);
+      const pressure = shotObj != null ? shotObj.pressure != null ? shotObj.pressure.toFixed(1) : null : this._num(this._lastShotId("last_shot_avg_pressure", "last_shot_pressure"), 1);
       const rating = shotObj != null ? shotObj.rating || null : (() => {
         const v2 = parseInt(this._val("last_shot_rating", null));
         return !isNaN(v2) && v2 >= 1 && v2 <= 5 ? v2 : null;
@@ -4775,8 +4816,8 @@ ${SHEET_STYLES}
       ];
       const lmTiles = lmTileCandidates.filter((t5) => t5 !== null);
       const score = shotObj?.score ?? null;
-      const scoreCls = score == null ? "" : score >= 80 ? "high" : score >= 55 ? "mid" : "low";
-      const verdictWord = { high: T2("verdict_high"), mid: T2("verdict_mid"), low: T2("verdict_low") }[scoreCls];
+      const scoreCls = score == null ? "" : score >= 88 ? "great" : score >= 75 ? "good" : score >= 60 ? "ok" : score >= 45 ? "low" : "bad";
+      const verdictWord = scoreCls === "" ? "" : T2(scoreCls === "great" ? "verdict_high" : scoreCls === "good" || scoreCls === "ok" ? "verdict_mid" : "verdict_low");
       return Object.assign(vm, {
         totalShots,
         shotObj,
@@ -5195,7 +5236,7 @@ ${SHEET_STYLES}
   window.customCards.push({
     type: "glp-card",
     name: "GLP Shot Card",
-    description: "Shows the last espresso shot from Gaggiuino Local Profiler",
+    description: "Shows the last espresso shot from Golden Layer Project",
     preview: false,
     documentationURL: "https://github.com/mxkissnr/glp-integration/blob/main/DOCS.md#shot-card"
   });

@@ -34,6 +34,16 @@ def _num(value: object, cast):
         return None
 
 
+def _avg_pressure(shot: dict, pressure: list) -> float | None:
+    """The app's own pressure figure for a shot, the mean of its extraction. An
+    app that does not send it yet gets the mean over the whole shot."""
+    served = _num(shot.get("avgPressureBar"), float)
+    if served is not None:
+        return round(served, 2)
+    nums = [v for p in pressure if (v := _num(p, float)) is not None]
+    return round(sum(nums) / len(nums) / 10, 2) if nums else None
+
+
 def _parse_ts(value: object) -> datetime | None:
     if value is None:
         return None
@@ -93,6 +103,9 @@ class GlpDataCoordinator(DataUpdateCoordinator):
         self._url     = url.rstrip("/")
         self.auth     = auth or GlpAuth(session, url)
         self._last_shot_id: int | None = None
+        # Start time of the newest shot seen so far. A shot that is not newer is
+        # an old one coming back (restore, trash), not a completed one.
+        self._newest_shot_at: datetime | None = None
         # #340: payload of the most recently detected new shot, plus a counter
         # that increments with every one of them. The `shot` event entity
         # mirrors the bus event below by watching the counter, so it fires
@@ -225,8 +238,7 @@ class GlpDataCoordinator(DataUpdateCoordinator):
         pressure = dp.get("pressure") or []
         duration = dp.get("timeInShot") or []
 
-        pressure_nums = [v for p in pressure if (v := _num(p, float)) is not None]
-        avg_pressure = round(sum(pressure_nums) / len(pressure_nums) / 10, 2) if pressure_nums else None
+        avg_pressure = _avg_pressure(last, pressure)
         last_duration = _num(duration[-1], float) if duration else None
         duration_s   = round(last_duration / 10, 1) if last_duration is not None else None
 
@@ -303,7 +315,11 @@ class GlpDataCoordinator(DataUpdateCoordinator):
             if new_shot_id is not None and previous_shot_id is not None
             else current_shot_id != self._last_shot_id
         )
-        if current_shot_id and shot_id_increased and self._last_shot_id is not None:
+        shot_at = _parse_ts(last.get("timestamp"))
+        is_newer = shot_at is None or self._newest_shot_at is None or shot_at > self._newest_shot_at
+        # Before the first poll nothing is known, so nothing counts as new.
+        polled_before = self._last_shot_id is not None or self._newest_shot_at is not None
+        if current_shot_id and shot_id_increased and polled_before and is_newer:
             payload = {
                 "shot_id":      current_shot_id,
                 "profile":      data["last_shot_profile"],
@@ -321,6 +337,12 @@ class GlpDataCoordinator(DataUpdateCoordinator):
             self.hass.bus.async_fire(f"{DOMAIN}_shot_completed", dict(payload))
 
         self._last_shot_id = current_shot_id
+        if shot_at is None and self._newest_shot_at is None and not current_shot_id:
+            # No shots yet: the first one starts from about now on. The margin
+            # covers a shot that is running during this poll.
+            shot_at = dt_util.utcnow() - timedelta(minutes=5)
+        if shot_at is not None and is_newer:
+            self._newest_shot_at = shot_at
 
         for task in ("descaling", "backflush", "grouphead", "gaskets", "waterfilter"):
             data[f"maint_{task}"] = _effective_maint(maintenance.get(task) or {})
@@ -410,7 +432,6 @@ class GlpDataCoordinator(DataUpdateCoordinator):
             if s_weight is not None and s_dose_f:
                 s_ratio = round((s_weight / 10) / s_dose_f, 2)
             s_duration = _num(s_dur[-1], float) if s_dur else None
-            s_pres_nums = [v for p in s_pres if (v := _num(p, float)) is not None]
             # Compact downsampled curves for the Lovelace card chart (max 40 pts each, ×10 ints)
             s_dp_small: dict | None = {
                 k: _ds(v) for k, v in [("p", s_pres), ("t", s_temp), ("w", s_wt), ("f", s_flow)] if v
@@ -426,7 +447,7 @@ class GlpDataCoordinator(DataUpdateCoordinator):
                 "duration": round(s_duration / 10, 1) if s_duration is not None else None,
                 "yield_g":  round(s_weight / 10, 1) if s_weight is not None else None,
                 "ratio":    s_ratio,
-                "pressure": round(sum(s_pres_nums) / len(s_pres_nums) / 10, 2) if s_pres_nums else None,
+                "pressure": _avg_pressure(s, s_pres),
                 "rating":     _num(s_ann.get("rating"), int) if s_ann.get("rating") else None,
                 "drink_type": drink_lookup.get(s_ann.get("drinkType", "")) or None,
                 # Coerced like every sibling above, but via isinstance rather than a

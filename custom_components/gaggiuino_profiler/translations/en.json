@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to Gaggiuino Local Profiler",
-        "description": "Enter the URL of your Gaggiuino Local Profiler instance, including the port (default port 8099).",
+        "title": "Connect to Golden Layer Project",
+        "description": "Enter the URL of your Golden Layer Project instance, including the port (default port 8099).",
         "data": {
           "url": "GLP URL"
         }
       },
       "hassio_confirm": {
-        "title": "Gaggiuino Local Profiler found",
+        "title": "Golden Layer Project found",
         "description": "The app {name} was found at {address}. Add the integration for this address?"
       }
     },
@@ -26,7 +26,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Gaggiuino Local Profiler Options",
+        "title": "Golden Layer Project Options",
         "data": {
           "url": "GLP URL"
         }
@@ -324,10 +324,16 @@
       "message": "The GLP app returned invalid machine settings ({category})."
     },
     "no_loaded_entry": {
-      "message": "No Gaggiuino Local Profiler entry is loaded. Check that the integration is set up and enabled."
+      "message": "No Golden Layer Project entry is loaded. Check that the integration is set up and enabled."
     },
     "app_unreachable": {
       "message": "Could not reach the GLP app. Check that it is running and reachable from Home Assistant."
+    },
+    "machine_control_disabled": {
+      "message": "Machine control is switched off in the GLP app. Switch it on in the app's settings to change the operation mode from Home Assistant."
+    },
+    "machine_not_ready": {
+      "message": "The machine did not switch the operation mode: it is busy, not ready, not connected or its firmware is older than v1.9.0."
     },
     "app_request_rejected": {
       "message": "The GLP app rejected the request (HTTP status {status})."

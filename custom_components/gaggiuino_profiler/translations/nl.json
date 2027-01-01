@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "user": {
-        "title": "Verbinden met Gaggiuino Local Profiler",
-        "description": "Voer de URL van je Gaggiuino Local Profiler-instantie in, inclusief poort (standaardpoort 8099).",
+        "title": "Verbinden met Golden Layer Project",
+        "description": "Voer de URL van je Golden Layer Project-instantie in, inclusief poort (standaardpoort 8099).",
         "data": {
           "url": "GLP-URL"
         }
       },
       "hassio_confirm": {
-        "title": "Gaggiuino Local Profiler gevonden",
+        "title": "Golden Layer Project gevonden",
         "description": "De app {name} is gevonden op {address}. Integratie voor dit adres toevoegen?"
       }
     },
@@ -26,7 +26,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Gaggiuino Local Profiler-opties",
+        "title": "Golden Layer Project-opties",
         "data": {
           "url": "GLP-URL"
         }
@@ -324,10 +324,16 @@
       "message": "De GLP-app heeft ongeldige machine-instellingen ({category}) teruggegeven."
     },
     "no_loaded_entry": {
-      "message": "Er is geen Gaggiuino Local Profiler-item geladen. Controleer of de integratie is ingesteld en ingeschakeld."
+      "message": "Er is geen Golden Layer Project-item geladen. Controleer of de integratie is ingesteld en ingeschakeld."
     },
     "app_unreachable": {
       "message": "De GLP-app is niet bereikbaar. Controleer of de app draait en bereikbaar is vanuit Home Assistant."
+    },
+    "machine_control_disabled": {
+      "message": "De machinebediening staat uit in de GLP-app. Zet haar aan in de instellingen van de app om de bedrijfsmodus vanuit Home Assistant te wijzigen."
+    },
+    "machine_not_ready": {
+      "message": "De machine heeft de bedrijfsmodus niet gewijzigd: ze is bezig, niet gereed, niet verbonden of haar firmware is ouder dan v1.9.0."
     },
     "app_request_rejected": {
       "message": "De GLP-app heeft het verzoek geweigerd (HTTP-status {status})."

@@ -67,7 +67,7 @@ class GlpLastShotChartImage(GlpEntity[GlpDataCoordinator], ImageEntity):
         # CoordinatorEntity does not chain to ImageEntity, so its token deque
         # and HTTP client have to be set up explicitly.
         ImageEntity.__init__(self, coordinator.hass)
-        self.pin_grouped_entity_id(Platform.IMAGE.value)
+        self.pin_entity_id(Platform.IMAGE.value)
         self._shot_id: int | None = None
         self._missing_shot_id: int | None = None
         self._chart: tuple[int, bytes] | None = None

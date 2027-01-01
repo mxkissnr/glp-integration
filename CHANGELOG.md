@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [1.38.0] – 2027-01-01
+
+**Before you update**
+- Update the GLP app to v3.13.0 first. The GaggiMate mode select and the corrected average pressure need it.
+- Only shown names change. Entity ids, actions, automations and dashboards stay as they are.
+- The Pump Flow sensor now shows mL/s, the unit the machine measures in, instead of L/min. The numbers stay the same, but long-term statistics recorded before the update appear about 17 times too high.
+
+**Added**
+- GaggiMate: the operation mode select shows the current mode and offers the modes of that machine. If the app refuses a switch, Home Assistant says why.
+
+**Changed**
+- GLP now stands for Golden Layer Project.
+- Shot Card: the score uses the same five colours as the app.
+
+**Fixed**
+- The average pressure of the last shot matches the app.
+- The shot event also fires for the very first shot, and no longer for restored shots.
+- Backup, maintenance and ready-by actions work on the first try after the app got a new token.
+- The temperature offset and the startup heat delta keep half steps such as 5.5.
+- A card for an additional machine shows and switches only that machine.
+- Shot Card: yield, ratio and average pressure of the last shot are found again, and "Ready by" works when `machine` is a name.
+- Order Card: beans with the same name are numbered, and queue, menu and beans stay up to date while the card is open.
+
 ## [1.37.0] – 2026-12-21
 
 **Before you update**

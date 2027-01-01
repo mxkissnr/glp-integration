@@ -3,12 +3,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import aiohttp
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import DOMAIN
 from .coordinator import GlpDataCoordinator
 from .entity import GlpEntity
 from .machine_coordinator import GlpMachineCoordinator
@@ -84,6 +87,7 @@ class GlpProfileSelect(GlpEntity[GlpDataCoordinator], SelectEntity):
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "profile", url=_url)
         self._machine_coordinator = machine_coordinator
+        self.pin_entity_id(Platform.SELECT.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -128,20 +132,24 @@ class GlpProfileSelect(GlpEntity[GlpDataCoordinator], SelectEntity):
 
 
 class GlpOperationModeSelect(GlpEntity[GlpMachineCoordinator], SelectEntity):
-    """Machine operation mode -- BREW_AUTO/FLUSH/DESCALE/STEAM/FLUSH_AUTO/
-    HOT_WATER/HOME (BREW_MANUAL deliberately excluded, see module docstring
-    constants above). Everyday-use control, not entity_category CONFIG."""
+    """Machine operation mode. A GaggiMate names its modes itself (#462); without
+    that list the Gaggiuino modes apply (BREW_MANUAL deliberately excluded, see
+    the constants above). Everyday-use control, not entity_category CONFIG."""
 
     _attr_translation_key = "operation_mode"
-    _attr_options = OPERATION_MODE_OPTIONS
 
     def __init__(self, coordinator: GlpMachineCoordinator, entry: ConfigEntry) -> None:
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "operation_mode", url=_url)
+        self.pin_entity_id(Platform.SELECT.value)
 
     @property
     def suggested_object_id(self) -> str | None:
         return "operation_mode"
+
+    @property
+    def options(self) -> list[str]:
+        return (self.coordinator.data or {}).get("operationModes") or OPERATION_MODE_OPTIONS
 
     @property
     def available(self) -> bool:
@@ -157,10 +165,20 @@ class GlpOperationModeSelect(GlpEntity[GlpMachineCoordinator], SelectEntity):
         name = _OPERATION_MODE_BY_INDEX.get(raw) if isinstance(raw, int) else raw
         # BREW_MANUAL (or an unrecognized value) isn't a selectable option --
         # reported as unknown rather than a value SelectEntity can't offer.
-        return name if name in OPERATION_MODE_OPTIONS else None
+        return name if name in self.options else None
 
     async def async_select_option(self, option: str) -> None:
-        await self.coordinator.auth.post("/api/machine/opmode", json={"mode": option})
+        try:
+            await self.coordinator.auth.post("/api/machine/opmode", json={"mode": option})
+        except HomeAssistantError as err:
+            status = err.__cause__.status if isinstance(err.__cause__, aiohttp.ClientResponseError) else None
+            if status == 403:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="machine_control_disabled"
+                ) from err
+            if status == 409:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="machine_not_ready") from err
+            raise
         await self.coordinator.async_request_refresh()
 
 
@@ -176,6 +194,7 @@ class GlpReleaseChannelSelect(GlpEntity[GlpSettingsCoordinator], SelectEntity):
     def __init__(self, coordinator: GlpSettingsCoordinator, entry: ConfigEntry) -> None:
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, "release_channel", url=_url)
+        self.pin_entity_id(Platform.SELECT.value)
 
     @property
     def suggested_object_id(self) -> str | None:

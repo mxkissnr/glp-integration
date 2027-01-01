@@ -93,7 +93,13 @@ class GlpMachineCoordinator(DataUpdateCoordinator):
             if not self.auth.reject_if_unauthorized(err):
                 _LOGGER.debug("GLP machine live status unreachable: %s", err)
             return data
-        sys_state = live.get("sysState") if isinstance(live, dict) else None
+        if not isinstance(live, dict):
+            return data
+        # Only a GaggiMate answer names its modes, also while it is not connected (#462).
+        modes = live.get("operationModes")
+        if isinstance(modes, list) and modes and all(isinstance(mode, str) for mode in modes):
+            data["operationModes"] = modes
+        sys_state = live.get("sysState")
         if isinstance(sys_state, dict) and sys_state:
             data["operationMode"] = sys_state.get("operationMode")
             data["coreVersion"] = sys_state.get("coreVersion")

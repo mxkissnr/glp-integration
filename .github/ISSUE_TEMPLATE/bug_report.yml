@@ -19,7 +19,7 @@ body:
     id: addon_version
     attributes:
       label: GLP add-on version
-      description: Visible in HA → Settings → Add-ons → Gaggiuino Local Profiler
+      description: Visible in HA → Settings → Add-ons → Golden Layer Project
       placeholder: "e.g. 1.62.0"
     validations:
       required: true

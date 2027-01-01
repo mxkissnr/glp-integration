@@ -47,7 +47,7 @@ class GlpShotEvent(GlpEntity[GlpDataCoordinator], EventEntity):
         parent_device_id: str | None = None,
     ) -> None:
         super().__init__(coordinator, entry, "shot", group="shots", parent_device_id=parent_device_id)
-        self.pin_grouped_entity_id(Platform.EVENT.value)
+        self.pin_entity_id(Platform.EVENT.value)
         # Seed from the coordinator's current count so a shot detected before
         # this entity existed (or before an HA restart) is never replayed.
         self._seen_new_shot_count = coordinator.new_shot_count

@@ -28,7 +28,8 @@ import type {
 
 // Bumped only in a release — a feature or fix PR leaves this alone (see
 // cards/CLAUDE.md and the PR template). Logged on startup below.
-const GLP_ORDER_CARD_VERSION = '1.23.2';
+const GLP_ORDER_CARD_VERSION = '1.24.0';
+const MENU_REFRESH_MS = 60_000;
 
 // Menu items younger than this show the NEW badge (config: new_badge_days)
 const NEW_BADGE_DAYS_DEFAULT = 7;
@@ -78,6 +79,7 @@ class GlpOrderCard extends HTMLElement {
   declare _submitting: boolean;
   declare _orderError: string | null;
   declare _queueEta: QueueEta | null;
+  declare _menuLoadedAt: number | undefined;
   declare _hassRenderTimer: ReturnType<typeof setTimeout> | null;
   declare _lang: string;
   declare _instanceId: number;
@@ -346,6 +348,7 @@ class GlpOrderCard extends HTMLElement {
         this._menu    = Array.isArray(menu) ? menu : [];
         this._enabled = settings?.enabled !== false;
         // Fetch active beans if any menu item uses the bean library as variants
+        this._menuLoadedAt = Date.now();
         if (this._menu!.some(m => m.useBeans)) {
           try {
             const br = await this._fetch('api/orders/active-beans');
@@ -357,6 +360,37 @@ class GlpOrderCard extends HTMLElement {
     } catch { /* network error — keep this._menu = null so _loadStatus retries */ }
     await this._loadStatus(true);
     this._render();
+  }
+
+  // The queue position and ETA move while an order waits, so they are read again
+  // with every poll. A failed read keeps the last known values.
+  async _loadQueueEta(): Promise<void> {
+    try {
+      const res = await this._fetch('api/orders/queue-eta');
+      if (res.ok) this._queueEta = await res.json() as QueueEta | null;
+    } catch { /* transient, keep the last known queue */ }
+  }
+
+  // Picks up menu and bean changes on a dashboard that stays open (wall
+  // tablets), at most once a minute. A failed read keeps what is shown.
+  async _refreshMenu(): Promise<void> {
+    if (!(Date.now() - (this._menuLoadedAt ?? Date.now()) >= MENU_REFRESH_MS)) return;
+    this._menuLoadedAt = Date.now();
+    try {
+      const res = await this._fetch('api/orders/menu');
+      const menu = res.ok ? await res.json() as MenuItem[] : null;
+      if (!Array.isArray(menu)) return;
+      if (menu.some(m => m.useBeans)) {
+        const br = await this._fetch('api/orders/active-beans');
+        if (br.ok) this._activeBeans = await br.json() as Bean[];
+      }
+      this._menu = menu;
+      if (this._selected && !menu.some(m => m.name === this._selected)) {
+        this._selected = null;
+        this._selectedVariant = null;
+        this._selectedBeanId = null;
+      }
+    } catch { /* transient, keep the shown menu */ }
   }
 
   async _loadStatus(fromLoad = false): Promise<void> {
@@ -375,6 +409,7 @@ class GlpOrderCard extends HTMLElement {
         const sr = await this._fetch('api/orders/settings');
         if (sr.ok) this._enabled = (await sr.json() as { enabled?: boolean } | null)?.enabled !== false;
       } catch { /* transient poll failure, keep last known enabled state */ }
+      await this._refreshMenu();
     }
     try {
       const res = await this._fetch(`api/orders/mine?haUserId=${encodeURIComponent(haUser.id)}`);
@@ -385,6 +420,7 @@ class GlpOrderCard extends HTMLElement {
       const active = orders.find(o => ['pending','accepted'].includes(o.status));
       const recent = !active ? orders.find(o => ['done','declined'].includes(o.status) && o.id !== this._dismissedOrderId && (Date.now() - (o.completedAt||0)) < 120000) : null;
       this._activeOrder = active || recent || null;
+      if (active && !fromLoad) await this._loadQueueEta();
       if (this._activeOrder?.status === 'done') {
         // Without a shotId there is nothing this customer's order can point
         // at; api/shots/last would show whoever pulled the last shot.
@@ -723,10 +759,14 @@ class GlpOrderCard extends HTMLElement {
     return speciality.length > 0 && normal.length > 0;
   }
 
-  // The chip label plus the decaf suffix — the one place the two spellings
-  // are derived, so selection, grouping and the details sheet cannot drift.
+  // The chip label plus the decaf suffix — the one place the spellings are
+  // derived, so selection, grouping and the details sheet cannot drift. Beans
+  // with the same label are numbered, so each chip leads to its own bean.
   _beanLabel(bean: Bean): string {
-    return bean.decaf ? `${bean.name} · Decaf` : bean.name;
+    const base = (b: Bean) => (b.decaf ? `${b.name} · Decaf` : b.name);
+    const label = base(bean);
+    const at = (this._activeBeans || []).filter(b => base(b) === label).indexOf(bean);
+    return at > 0 ? `${label} (${at + 1})` : label;
   }
 
   _usesBeans(): boolean {
@@ -905,6 +945,9 @@ class GlpOrderCard extends HTMLElement {
         this._selected    = null;
         this._selectedVariant = null;
         this._selectedBeanId  = null;
+        // The idle poll is up to 10 s away; show the place in the queue now.
+        void this._loadQueueEta().then(() => this._render());
+        if (this.isConnected) this._schedulePoll();
         toast(this, _s('toast_order_sent', this._lang, sentLabel));
         haptic(this, 'success');
       } else {
@@ -932,7 +975,7 @@ window.customCards = window.customCards || [];
 window.customCards!.push({
   type:        'glp-order-card',
   name:        'GLP Order Card',
-  description: 'Customer-facing order card for Gaggiuino Local Profiler',
+  description: 'Customer-facing order card for Golden Layer Project',
   preview:     false,
   documentationURL: 'https://github.com/mxkissnr/glp-integration/blob/main/DOCS.md#order-card',
 });

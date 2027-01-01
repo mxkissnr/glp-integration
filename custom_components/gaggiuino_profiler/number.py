@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
+from homeassistant.const import EntityCategory, Platform, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -184,6 +184,7 @@ class GlpMachineNumber(GlpEntity[GlpSettingsCoordinator], NumberEntity):
         _url = (entry.options.get("url") or entry.data["url"]).rstrip("/")
         super().__init__(coordinator, entry, description.key, url=_url)
         self.entity_description = description
+        self.pin_entity_id(Platform.NUMBER.value)
 
     @property
     def suggested_object_id(self) -> str | None:
@@ -218,7 +219,9 @@ class GlpMachineNumber(GlpEntity[GlpSettingsCoordinator], NumberEntity):
             current = current.get(part) if isinstance(current, dict) else None
 
         step = self.entity_description.native_step
-        if (step is not None and float(step).is_integer()) or isinstance(current, int):
+        # JSON has one number type, so a half-step field reads as int while its
+        # value is whole; only a whole new value may be written as int then.
+        if (step is not None and float(step).is_integer()) or (isinstance(current, int) and float(value).is_integer()):
             new_value: float | int = int(value)
         else:
             new_value = value
