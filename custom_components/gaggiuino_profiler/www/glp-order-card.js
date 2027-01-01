@@ -2457,7 +2457,7 @@ ${SHEET_STYLES}
   }
 
   // order/src/glp-order-card.ts
-  var GLP_ORDER_CARD_VERSION = "1.23.2";
+  var GLP_ORDER_CARD_VERSION = "1.24.0";
   var MENU_REFRESH_MS = 6e4;
   var NEW_BADGE_DAYS_DEFAULT = 7;
   function _configLang(code) {
