@@ -33,9 +33,9 @@ async def test_fresh_install_shows_new_name_and_keeps_entity_ids(
     entry = MockConfigEntry(domain=DOMAIN, data={"url": URL})
     await _setup(hass, strict_aioclient_mock, entry)
 
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
-    assert device is not None
-    assert device.name == "Golden Layer Project"
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    main = [d for d in devices if (DOMAIN, entry.entry_id) in d.identifiers]
+    assert [d.name for d in main] == ["Golden Layer Project"]
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     platforms = {e.domain for e in entities}
