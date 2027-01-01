@@ -19,8 +19,10 @@ from homeassistant.const import (
     UnitOfVolumeFlowRate,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import DOMAIN
 from .coordinator import GlpDataCoordinator
 from .entity import GlpAdditionalMachineEntity, GlpEntity
 from .machine_coordinator import GlpMachineCoordinator
@@ -354,6 +356,17 @@ async def async_setup_entry(
     ]
     entities.append(GlpGrinderMaintenanceSensor(coordinator, entry, parent_device_id=parent_device_id))
     entities += [GlpMachineSensor(machine_coordinator, entry, d) for d in MACHINE_SENSORS]
+
+    # HA keeps the unit an entity was registered with and would convert the
+    # corrected mL/s value to the old, wrong L/min (#454). A unit the user
+    # picked is stored separately and still wins.
+    registry = er.async_get(hass)
+    if entity_id := registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_pump_flow"):
+        registry.async_update_entity_options(
+            entity_id,
+            "sensor.private",
+            {"suggested_unit_of_measurement": UnitOfVolumeFlowRate.MILLILITERS_PER_SECOND},
+        )
     async_add_entities(entities)
 
     # Multi-machine (#48): one status sensor per *additional* (non-default)
