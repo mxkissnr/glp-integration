@@ -2,24 +2,28 @@
 
 ## [Unreleased]
 
+## [1.38.0] – 2027-01-01
+
+**Before you update**
+- Update the GLP app to v3.13.0 first. The GaggiMate mode select and the corrected average pressure need it.
+- Only shown names change. Entity ids, actions, automations and dashboards stay as they are.
+- The Pump Flow sensor now shows mL/s, the unit the machine measures in, instead of L/min. The numbers stay the same, but long-term statistics recorded before the update appear about 17 times too high.
+
 **Added**
-- With a GaggiMate, the operation mode select shows the current mode and offers the modes of that machine. When the app refuses a switch, Home Assistant says why. This needs the next GLP app version.
+- GaggiMate: the operation mode select shows the current mode and offers the modes of that machine. If the app refuses a switch, Home Assistant says why.
 
 **Changed**
-- GLP now stands for Golden Layer Project instead of Gaggiuino Local Profiler, because it works with more than one kind of espresso machine. You do not have to do anything: entity ids, actions, automations and dashboards stay as they are. Only the shown names change, for example the name of the device.
-- Shot Card: the score of the last shot uses the same five colour steps as the GLP app (88, 75, 60 and 45), so a shot looks the same in both.
+- GLP now stands for Golden Layer Project.
+- Shot Card: the score uses the same five colours as the app.
 
 **Fixed**
-- The event `gaggiuino_profiler_shot_completed` now also fires for the very first shot, and no longer for a shot that comes back from a restore or the trash.
-- The actions `maintenance_done`, `backup` and `set_ready_by` work on the first try after the app got a new token, for example after a restore.
-- Shot Card: yield, ratio and average pressure of the last shot are found under the current entity ids too.
-- Order Card: beans with the same name are numbered, so each one selects its own bean.
-- Shot Card: setting or cancelling "Ready by" now also works when `machine` is a name. A card for an additional machine no longer offers it, because the app schedules only its default machine.
-- The average pressure of the last shot now matches the GLP app instead of including pre-infusion and the end of the shot. This needs the next GLP app version; with an older one the value stays as before.
-- The temperature offset and the startup heat delta now keep half steps such as 5.5 instead of saving 5.
-- The Pump Flow sensor now shows mL/s, the unit the machine measures in, instead of L/min. The numbers stay the same. Home Assistant converts the long-term statistics it recorded before from L/min, so that older part of the history now appears about 17 times too high.
-- A Shot Card or Order Card set to an additional machine no longer shows the values of the default machine or switches it on and off.
-- The Order Card now keeps the queue position, the menu and the beans up to date while it stays open.
+- The average pressure of the last shot matches the app.
+- The shot event also fires for the very first shot, and no longer for restored shots.
+- Backup, maintenance and ready-by actions work on the first try after the app got a new token.
+- The temperature offset and the startup heat delta keep half steps such as 5.5.
+- A card for an additional machine shows and switches only that machine.
+- Shot Card: yield, ratio and average pressure of the last shot are found again, and "Ready by" works when `machine` is a name.
+- Order Card: beans with the same name are numbered, and queue, menu and beans stay up to date while the card is open.
 
 ## [1.37.0] – 2026-12-21
 

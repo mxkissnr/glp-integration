@@ -28,7 +28,7 @@ import type {
 
 // Bumped only in a release — a feature or fix PR leaves this alone (see
 // cards/CLAUDE.md and the PR template). Logged on startup below.
-const GLP_ORDER_CARD_VERSION = '1.23.2';
+const GLP_ORDER_CARD_VERSION = '1.24.0';
 const MENU_REFRESH_MS = 60_000;
 
 // Menu items younger than this show the NEW badge (config: new_badge_days)
